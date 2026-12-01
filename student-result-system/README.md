@@ -53,6 +53,7 @@ The system supports the Nigerian primary and secondary school structure:
 ## Technologies
 
 - Python 3
+- Flask – Web application.
 - Tkinter – Desktop graphical user interface.
 - SQLite – Database management.
 - JSON – Student record storage.
@@ -81,12 +82,23 @@ the source records do not identify one.
 ```text
 student-result-system/
 │
-├── gui.py
-├── database.py
-├── students.json
-├── test_authentication.py
+├── main.py                  # Legacy CLI + JSON student store
+├── gui.py                   # Tkinter desktop application
+├── authentication.py        # Login, registration, password hashing
+├── database.py              # SQLite schema and data-access layer
+├── curriculum.py            # NERDC secondary subject offerings
+├── students.json            # Legacy student records
+├── test_authentication.py   # Authentication tests
+├── test_school_structure.py # Schema and validation tests
+├── test_web_admin_pages.py  # Web workflow and role-based tests
+├── conftest.py              # Pytest path configuration
+├── requirements.txt         # Python dependencies
+├── assets/                  # Shared assets
 ├── backup/
-└── README.md
+└── web/                     # Flask web application
+    ├── app.py               # Routes and role-based access control
+    ├── templates/           # Jinja2 HTML templates
+    └── static/              # CSS and images
 ```
 
 ## Installation and Setup
@@ -103,12 +115,41 @@ git clone YOUR_GITHUB_REPOSITORY_URL
 cd student-result-system
 ```
 
-### 3. Run the application
+### 3. Create a virtual environment and install dependencies
 
 ```bash
-python gui.py
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
-Python 3 is required. Tkinter is also required for the graphical interface.
+On Windows, activate the environment with `.venv\Scripts\activate` instead.
+
+### 4. Run the applications
+
+**Web application (recommended):**
+
+```bash
+.venv/bin/python web/app.py
+```
+
+Then open http://127.0.0.1:5000 in your browser. The first administrator
+account registers and then sets up the school, academic year and classes.
+
+**Desktop application (Tkinter):**
+
+```bash
+.venv/bin/python gui.py
+```
+
+Tkinter must be available for the graphical interface.
+
+### 5. Run the tests
+
+```bash
+.venv/bin/python -m pytest
+```
+
+Python 3 is required. The web application requires Flask, which is installed
+from `requirements.txt`.
 
 ## Project Vision
