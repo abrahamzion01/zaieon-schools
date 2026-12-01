@@ -67,15 +67,19 @@ within each school, enrollment links are constrained to the same school, and
 term and enrollment dates are checked against their academic year.
 
 The first administrator sets up the school and current academic year in the web
-app. New student registration now creates the login, student profile, and class
+app. New student registration creates the login, student profile, and class
 enrollment together; teacher assignments are linked to a school, class, and
-academic year. Existing `students.json` records and legacy attendance and
-teacher-class tables are preserved. Web results are stored in SQLite per
-student enrollment and academic term; result entry is limited to students
-enrolled in the school's current academic year. The admin can review and import
-legacy JSON students by assigning a class and confirming each enrollment date.
-The JSON file is left intact, and its old scores are not assigned a term because
-the source records do not identify one.
+academic year. SQLite is the single source of truth for both the web
+application and the desktop client, which share the same `database.py`
+data layer through `gui_data.py`. Results are stored in SQLite per student
+enrollment and academic term; result entry is limited to students enrolled in
+the school's current academic year.
+
+Existing `students.json` records and legacy attendance and teacher-class tables
+are preserved. The admin can review and import legacy JSON students by assigning
+a class and confirming each enrollment date. The JSON file is left intact, is
+no longer written by either application, and its old scores are not assigned a
+term because the source records do not identify one.
 
 ## Project Structure
 
