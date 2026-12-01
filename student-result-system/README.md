@@ -88,6 +88,7 @@ student-result-system/
 │
 ├── main.py                  # Legacy CLI + JSON student store
 ├── gui.py                   # Tkinter desktop application
+├── gui_data.py              # SQLite data layer used by the desktop client
 ├── authentication.py        # Login, registration, password hashing
 ├── database.py              # SQLite schema and data-access layer
 ├── curriculum.py            # NERDC secondary subject offerings
@@ -95,6 +96,7 @@ student-result-system/
 ├── test_authentication.py   # Authentication tests
 ├── test_school_structure.py # Schema and validation tests
 ├── test_web_admin_pages.py  # Web workflow and role-based tests
+├── test_gui_data.py         # Desktop data-layer tests
 ├── conftest.py              # Pytest path configuration
 ├── requirements.txt         # Python dependencies
 ├── assets/                  # Shared assets
