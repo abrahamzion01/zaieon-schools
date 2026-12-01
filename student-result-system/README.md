@@ -152,4 +152,28 @@ Tkinter must be available for the graphical interface.
 Python 3 is required. The web application requires Flask, which is installed
 from `requirements.txt`.
 
+## Configuration
+
+The web application is configured through environment variables:
+
+| Variable            | Default       | Purpose                                         |
+|---------------------|---------------|-------------------------------------------------|
+| `ZAIEON_SECRET_KEY` | unset         | Flask session-signing key; overrides `SECRET_KEY`. |
+| `SECRET_KEY`        | random per run | Stable session-signing key (falls back to a random key, which logs users out on restart). |
+| `ZAIEON_DEBUG`      | off           | Set to `1`, `true`, `yes`, or `on` to enable debug mode. |
+| `ZAIEON_HOST`       | `127.0.0.1`   | Address the server binds to.                    |
+| `ZAIEON_PORT`       | `5000`        | Port the server listens on.                     |
+
+Generate a persistent key and export it (do this once):
+
+```bash
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+Enable debug mode only during local development:
+
+```bash
+export ZAIEON_DEBUG=1
+```
+
 ## Project Vision

@@ -4,6 +4,7 @@ from functools import wraps
 import os
 import re
 import sqlite3
+import warnings
 
 from flask import (
     Flask, render_template, request,
@@ -23,11 +24,15 @@ import main
 import secrets
 
 app = Flask(__name__)
-app.secret_key = (
-    os.environ.get("ZAIEON_SECRET_KEY")
-    or os.environ.get("SECRET_KEY")
-    or secrets.token_hex(32)
-)
+_secret_key = os.environ.get("ZAIEON_SECRET_KEY") or os.environ.get("SECRET_KEY")
+if not _secret_key:
+    _secret_key = secrets.token_hex(32)
+    warnings.warn(
+        "No SECRET_KEY environment variable is set. Session cookies will be "
+        "re-signed on every restart, logging users out. Export a stable "
+        "SECRET_KEY (or ZAIEON_SECRET_KEY) in your environment."
+    )
+app.secret_key = _secret_key
 main.load_students()
 
 STANDARD_CLASSES = [
@@ -1447,4 +1452,13 @@ def logout():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    debug = os.environ.get("ZAIEON_DEBUG", "").lower() in {"1", "true", "yes", "on"}
+    try:
+        port = int(os.environ.get("ZAIEON_PORT", "5000"))
+    except ValueError:
+        port = 5000
+    app.run(
+        host=os.environ.get("ZAIEON_HOST", "127.0.0.1"),
+        port=port,
+        debug=debug,
+    )
