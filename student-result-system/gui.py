@@ -3,16 +3,15 @@ from tkinter import ttk, messagebox
 from PIL import Image, ImageTk
 from pathlib import Path
 import secrets
+import sqlite3
 
 
 import authentication
 import database
-import main
+import gui_data
 
 BASE_DIR = Path(__file__).resolve().parent
 LOGO_PATH = BASE_DIR / "assets" / "zaieon-schools-logo.png"
-# Load the existing student records from students.json
-main.load_students()
 
 
 # -------------------- COLOURS --------------------
@@ -154,23 +153,50 @@ def clear_page():
 
 
 def validate_student_name(name):
-    """Simple local validation; does not depend on main.py."""
+    """Simple local validation for full names."""
     cleaned = name.strip()
     return bool(cleaned) and any(character.isalpha() for character in cleaned)
 
 
+# Active workspace (school + current year) resolved at login for admin/teacher.
+current_workspace = None
+
+
+def resolve_workspace(user):
+    """Load the account's school workspace into the desktop client."""
+    global current_workspace
+    current_workspace = (
+        gui_data.resolve_workspace(user["id"], user["role"])
+        if user["role"] in ("admin", "teacher") else None
+    )
+    return current_workspace
+
+
+def current_default_term_id():
+    """Most recent term in the active workspace (used by read-only pages)."""
+    if not current_workspace or not current_workspace.get("terms"):
+        return None
+    return current_workspace["terms"][-1]["id"]
+
+
 def find_student(registration):
-    registration = registration.strip().lower()
-    for student in main.students:
-        if student.get("reg_no", "").lower() == registration:
-            return student
-    return None
+    """Locate a student record in the active workspace by registration number."""
+    if current_workspace is None:
+        return None
+    return gui_data.result_for_registration(
+        current_workspace, current_default_term_id(), registration
+    )
 
 
-def get_scored_students():
+def scored_results():
+    """Scored term results (rows with a computed average) for read-only pages."""
+    if current_workspace is None or current_default_term_id() is None:
+        return []
     return [
-        student for student in main.students
-        if student.get("average") is not None
+        row for row in gui_data.results_view(
+            current_workspace, current_default_term_id()
+        )
+        if row.get("average") is not None
     ]
 
 
@@ -310,7 +336,7 @@ def show_result_window(student):
         ).pack(anchor="w", pady=15)
         return
 
-    for subject in main.SUBJECTS:
+    for subject in sorted(student.get("subjects", {})):
         score = student.get("subjects", {}).get(subject, "-")
         row = tk.Frame(body, bg="#F7F9FC", padx=12, pady=10)
         row.pack(fill="x", pady=4)
@@ -324,22 +350,22 @@ def show_result_window(student):
         ).pack(side="right")
 
     tk.Frame(body, bg=BORDER, height=1).pack(fill="x", pady=14)
+    total = student.get("total", 0)
     tk.Label(
-        body, text=f"Total score: {student.get('total', 0):g}",
+        body, text=f"Total score: {total:g}" if total is not None else "Total score: -",
         bg=WHITE, fg=DARK, font=("Segoe UI", 11)
     ).pack(anchor="w", pady=4)
     tk.Label(
         body, text=f"Average: {student['average']:.2f}%",
         bg=WHITE, fg=BLUE, font=("Segoe UI", 15, "bold")
     ).pack(anchor="w", pady=6)
+    grade = student.get("grade")
+    if grade is None and student.get("average") is not None:
+        grade = database.calculate_grade(student["average"])
     tk.Label(
-        body, text=f"Grade: {student.get('grade', '-')}",
+        body, text=f"Grade: {grade or '-'}",
         bg=WHITE, fg=GREEN, font=("Segoe UI", 22, "bold")
     ).pack(anchor="w", pady=5)
-
-
-def refresh_dashboard():
-    show_dashboard()
 
 
 # -------------------- DASHBOARD --------------------
@@ -349,16 +375,22 @@ def show_dashboard():
     clear_page()
     page_heading("Dashboard", "Here's an overview of your student records and academic results.")
 
-    scored = get_scored_students()
-    total = len(main.students)
-    highest = max((s["average"] for s in scored), default=0)
-    lowest = min((s["average"] for s in scored), default=0)
+    summary = None
+    if current_workspace is not None:
+        summary = database.get_school_dashboard_summary(
+            current_workspace["school_id"],
+            current_workspace["academic_year_id"],
+        )
+    total = summary["total_students"] if summary else 0
+    results_entered = summary["results_entered"] if summary else 0
+    highest = (summary["highest_average"] or 0) if summary else 0
+    lowest = (summary["lowest_average"] or 0) if summary else 0
 
     cards = tk.Frame(page_area, bg=BG)
     cards.pack(fill="x", padx=24)
     card_data = [
         ("Total students", total, BLUE, "Registered students"),
-        ("Results entered", len(scored), GREEN, "Students with scores"),
+        ("Results entered", results_entered, GREEN, "Students with scores"),
         ("Highest average", f"{highest:.2f}%", PURPLE, "Top class average"),
         ("Lowest average", f"{lowest:.2f}%", ORANGE, "Lowest class average"),
     ]
@@ -387,15 +419,20 @@ def show_dashboard():
     ]:
         table.heading(col, text=label)
         table.column(col, width=width, anchor="w" if col == "name" else "center")
-    for student in reversed(main.students[-10:]):
+    recent = summary["recent_students"] if summary else []
+    for student in recent:
         average = student.get("average")
+        grade = (
+            database.calculate_grade(average)
+            if average is not None else None
+        )
         table.insert(
             "", "end",
             values=(
                 student.get("name", ""),
                 student.get("reg_no", ""),
                 f"{average:.2f}%" if average is not None else "Pending",
-                student.get("grade") or "-",
+                grade or "-",
             ),
         )
     table.pack(fill="both", expand=True)
@@ -451,12 +488,23 @@ def show_register_page():
     )
     class_label.pack(anchor="w", pady=(12, 5))
 
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Set up your school and current academic year before registering "
+            "students. Use the web application's school setup first.",
+            parent=root,
+        )
+        show_dashboard()
+        return
+    workspace_classes = gui_data.get_classes(current_workspace)
     school_classes = [
-        "Primary 1", "Primary 2", "Primary 3",
-        "Primary 4", "Primary 5", "Primary 6",
-        "JSS 1", "JSS 2", "JSS 3",
-        "SS 1", "SS 2", "SS 3"
+        school_class["name"] for school_class in workspace_classes
     ]
+    class_ids = {
+        school_class["name"]: school_class["id"]
+        for school_class in workspace_classes
+    }
 
     class_dropdown = ttk.Combobox(
         panel,
@@ -485,35 +533,22 @@ def show_register_page():
         if not validate_student_name(name):
             messagebox.showerror("Invalid name", "Please enter a valid student name.", parent=root)
             return
-        if find_student(registration):
+        if gui_data.registration_exists(current_workspace, registration):
             messagebox.showerror("Duplicate record", "That registration number already exists.", parent=root)
             return
 
-        registered = authentication.register_user(
-            username,
-            temporary_password,
-            "student",
-            registration
+        user_id = gui_data.register_student(
+            current_workspace, username, temporary_password, registration,
+            name, class_ids[student_class],
         )
 
-        if not registered:
+        if user_id is None:
             messagebox.showerror(
                 "Account creation failed",
                 "This username may already exist, or the registration number may already be linked to another account.",
                 parent=root
             )
             return
-
-        main.students.append({
-            "name": name,
-            "reg_no": registration,
-            "class_name": student_class,
-            "subjects": {},
-            "total": None,
-            "average": None,
-            "grade": None,
-        })
-        main.save_students()
 
         messagebox.showinfo(
             "Student registered successfully",
@@ -580,7 +615,15 @@ def show_create_student_account_page():
             )
             return
 
-        student = find_student(registration)
+        matches = (
+            database.search_students(current_workspace["school_id"], registration)
+            if current_workspace else []
+        )
+        student = next(
+            (match for match in matches
+             if match["reg_no"].casefold() == registration.casefold()),
+            None,
+        )
 
         if student is None:
             messagebox.showerror(
@@ -631,6 +674,25 @@ def show_scores_page():
     clear_page()
     page_heading("Enter student scores", "Record subject scores and calculate the student's result.")
 
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Set up your school and current academic year before entering scores.",
+            parent=root,
+        )
+        show_dashboard()
+        return
+
+    workspace_classes = gui_data.get_classes(current_workspace)
+    classes = [school_class["name"] for school_class in workspace_classes]
+    class_ids = {
+        school_class["name"]: school_class["id"]
+        for school_class in workspace_classes
+    }
+    terms = current_workspace.get("terms") or []
+    term_options = [term["name"] for term in terms]
+    term_ids = {term["name"]: term["id"] for term in terms}
+
     panel = tk.Frame(
         page_area, bg=WHITE, padx=28, pady=25,
         highlightbackground=BORDER, highlightthickness=1
@@ -638,18 +700,70 @@ def show_scores_page():
     panel.pack(anchor="nw", fill="x", padx=30, pady=5)
     section_title(panel, "Score information", "Scores must be numbers between 0 and 100.")
 
+    tk.Label(
+        panel, text="Class", bg=WHITE, fg=DARK,
+        font=("Segoe UI", 10, "bold")
+    ).pack(anchor="w", pady=(12, 5))
+    class_dropdown = ttk.Combobox(
+        panel, values=classes, state="readonly", font=("Segoe UI", 10)
+    )
+    class_dropdown.pack(fill="x", pady=(0, 10))
+    class_dropdown.set("Select class")
+
+    tk.Label(
+        panel, text="Term", bg=WHITE, fg=DARK,
+        font=("Segoe UI", 10, "bold")
+    ).pack(anchor="w", pady=(8, 4))
+    term_dropdown = ttk.Combobox(
+        panel, values=term_options, state="readonly", font=("Segoe UI", 10)
+    )
+    term_dropdown.pack(fill="x", pady=(0, 10))
+    term_dropdown.set(term_options[0] if len(term_options) == 1 else "Select term")
+
     registration_entry = add_labeled_entry(panel, "Registration number")
+
+    subject_frame = tk.Frame(panel, bg=WHITE)
+    subject_frame.pack(fill="x", pady=(8, 0))
+    section_title(subject_frame, "Subject scores", "Pick a class, then load its offered subjects.")
+
     score_entries = {}
-    for subject in main.SUBJECTS:
-        score_entries[subject] = add_labeled_entry(panel, f"{subject} score")
+
+    def load_subjects():
+        if class_dropdown.get() not in classes:
+            messagebox.showwarning(
+                "Select class", "Please select a class first.", parent=root
+            )
+            return
+        for widget in subject_frame.winfo_children():
+            widget.destroy()
+        score_entries.clear()
+        offered = database.get_school_class_subjects(
+            current_workspace["school_id"], class_ids[class_dropdown.get()]
+        )
+        subjects = offered or ["Mathematics", "English", "Biology"]
+        for subject in subjects:
+            score_entries[subject] = add_labeled_entry(
+                subject_frame, f"{subject} score"
+            )
 
     def save_scores():
-        student = find_student(registration_entry.get())
-        if not registration_entry.get().strip():
-            messagebox.showerror("Missing information", "Enter a registration number.", parent=root)
+        registration = registration_entry.get().strip()
+        selected_class = class_dropdown.get()
+        selected_term = term_dropdown.get()
+        if not registration:
+            messagebox.showerror(
+                "Missing information", "Enter a registration number.", parent=root
+            )
             return
-        if student is None:
-            messagebox.showerror("Student not found", "No student has that registration number.", parent=root)
+        if selected_class not in classes:
+            messagebox.showerror("Invalid class", "Select a class.", parent=root)
+            return
+        if not score_entries or selected_term not in term_options:
+            messagebox.showerror(
+                "Missing selection",
+                "Load the class subjects and select a term.",
+                parent=root,
+            )
             return
 
         scores = {}
@@ -657,22 +771,34 @@ def show_scores_page():
             try:
                 score = float(entry.get())
             except ValueError:
-                messagebox.showerror("Invalid score", f"Enter a number for {subject}.", parent=root)
+                messagebox.showerror(
+                    "Invalid score", f"Enter a number for {subject}.", parent=root
+                )
                 return
             if not 0 <= score <= 100:
-                messagebox.showerror("Invalid score", f"{subject} must be between 0 and 100.", parent=root)
+                messagebox.showerror(
+                    "Invalid score", f"{subject} must be between 0 and 100.",
+                    parent=root,
+                )
                 return
             scores[subject] = score
 
-        total = sum(scores.values())
-        average = total / len(main.SUBJECTS)
-        student["subjects"] = scores
-        student["total"] = total
-        student["average"] = average
-        student["grade"] = main.calculate_grade(average)
-        main.save_students()
+        try:
+            gui_data.save_scores(
+                current_workspace, term_ids[selected_term], registration,
+                scores, current_user["id"],
+            )
+        except (ValueError, sqlite3.IntegrityError) as error:
+            messagebox.showerror(
+                "Unable to save scores",
+                str(error) or "The scores could not be saved.",
+                parent=root,
+            )
+            return
         messagebox.showinfo("Success", "Student scores saved successfully.", parent=root)
         show_dashboard()
+
+    make_button(subject_frame, "Load subjects", load_subjects).pack(anchor="w", pady=(10, 0))
 
     actions = tk.Frame(panel, bg=WHITE)
     actions.pack(fill="x", pady=(20, 0))
@@ -687,51 +813,93 @@ def show_results_page():
     clear_page()
     page_heading("Student results", "Browse scores, totals, averages and grades for all students.")
 
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Set up your school and current academic year before viewing results.",
+            parent=root,
+        )
+        show_dashboard()
+        return
+
+    terms = current_workspace.get("terms") or []
+    term_options = [term["name"] for term in terms]
+    term_ids = {term["name"]: term["id"] for term in terms}
+
     panel = tk.Frame(
         page_area, bg=WHITE, padx=18, pady=18,
         highlightbackground=BORDER, highlightthickness=1
     )
     panel.pack(fill="both", expand=True, padx=30, pady=5)
 
-    columns = ("name", "registration", "maths", "english", "biology", "total", "average", "grade")
-    table = ttk.Treeview(panel, columns=columns, show="headings")
-    headings = {
-        "name": "STUDENT", "registration": "REGISTRATION NO.",
-        "maths": "MATHEMATICS", "english": "ENGLISH",
-        "biology": "BIOLOGY", "total": "TOTAL",
-        "average": "AVERAGE", "grade": "GRADE",
-    }
-    for col in columns:
-        table.heading(col, text=headings[col])
-        table.column(col, width=115, anchor="center")
-    table.column("name", width=160, anchor="w")
-    table.column("registration", width=130)
+    term_row = tk.Frame(panel, bg=WHITE)
+    term_row.pack(fill="x", pady=(0, 12))
+    tk.Label(
+        term_row, text="Term: ", bg=WHITE, fg=DARK,
+        font=("Segoe UI", 10, "bold")
+    ).pack(side="left")
+    term_dropdown = ttk.Combobox(
+        term_row, values=term_options, state="readonly", font=("Segoe UI", 10)
+    )
+    term_dropdown.pack(side="left", padx=(4, 0))
+    term_dropdown.set(term_options[-1] if term_options else "Select term")
 
-    for student in main.students:
-        subjects = student.get("subjects", {})
-        average = student.get("average")
-        if average is None:
-            values = (
-                student.get("name", ""), student.get("reg_no", ""),
-                "-", "-", "-", "-", "Pending", "-",
-            )
-        else:
-            values = (
-                student.get("name", ""), student.get("reg_no", ""),
-                subjects.get("Mathematics", "-"),
-                subjects.get("English", "-"),
-                subjects.get("Biology", "-"),
-                student.get("total", "-"), f"{average:.2f}%",
-                student.get("grade", "-"),
-            )
-        table.insert("", "end", values=values)
-
+    table = ttk.Treeview(panel, show="headings")
     y_scroll = ttk.Scrollbar(panel, orient="vertical", command=table.yview)
     x_scroll = ttk.Scrollbar(panel, orient="horizontal", command=table.xview)
     table.configure(yscrollcommand=y_scroll.set, xscrollcommand=x_scroll.set)
     table.pack(side="top", fill="both", expand=True)
     y_scroll.pack(side="right", fill="y")
     x_scroll.pack(side="bottom", fill="x")
+
+    def load_results():
+        selected_term = term_dropdown.get()
+        if selected_term not in term_options:
+            messagebox.showwarning("Select term", "Please select a term.", parent=root)
+            return
+
+        results = gui_data.results_view(current_workspace, term_ids[selected_term])
+        subjects = []
+        for row in results:
+            for subject in row.get("subjects", {}):
+                if subject not in subjects:
+                    subjects.append(subject)
+        subjects.sort(key=str.casefold)
+
+        table.configure(
+            columns=("name", "registration") + tuple(subjects)
+            + ("total", "average", "grade")
+        )
+        table.heading("name", text="STUDENT")
+        table.column("name", width=160, anchor="w")
+        table.heading("registration", text="REGISTRATION NO.")
+        table.column("registration", width=130)
+        for subject in subjects:
+            table.heading(subject, text=subject)
+            table.column(subject, width=100, anchor="center")
+        table.heading("total", text="TOTAL")
+        table.column("total", width=90, anchor="center")
+        table.heading("average", text="AVERAGE")
+        table.column("average", width=90, anchor="center")
+        table.heading("grade", text="GRADE")
+        table.column("grade", width=70, anchor="center")
+
+        for item in table.get_children():
+            table.delete(item)
+        for row in results:
+            subjects_map = row.get("subjects", {})
+            values = (
+                row.get("name", ""),
+                row.get("reg_no", ""),
+                *(subjects_map.get(subject, "-") for subject in subjects),
+                row.get("total", "-"),
+                f"{row['average']:.2f}%" if row.get("average") is not None else "Pending",
+                row.get("grade") or "-",
+            )
+            table.insert("", "end", values=values)
+
+    make_button(panel, "Load results", load_results).pack(anchor="w", pady=(10, 0))
+    load_results()
 
 
 # -------------------- SEARCH STUDENT --------------------
@@ -769,7 +937,7 @@ def show_search_page():
 # -------------------- PERFORMERS --------------------
 
 def show_performer(best=True):
-    scored = get_scored_students()
+    scored = scored_results()
     if not scored:
         messagebox.showinfo("No results", "There are no student results to compare yet.", parent=root)
         return
@@ -815,13 +983,33 @@ def show_performer(best=True):
 
 
 def show_teacher_classes_admin():
-    database.initialize_database()
     clear_page()
 
     page_heading(
         "Teacher Classes",
-        "Assign teachers to their respective classes."
+        "Assign teachers to their classes for the current academic year."
     )
+
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Set up your school and current academic year before assigning teachers.",
+            parent=root,
+        )
+        show_dashboard()
+        return
+
+    teacher_options = {
+        teacher["username"]: teacher["id"]
+        for teacher in database.get_teachers_for_school(
+            current_workspace["school_id"]
+        )
+    }
+    workspace_classes = gui_data.get_classes(current_workspace)
+    class_ids = {
+        school_class["name"]: school_class["id"]
+        for school_class in workspace_classes
+    }
 
     panel = tk.Frame(page_area, bg=WHITE, padx=25, pady=25)
     panel.pack(fill="x", padx=30, pady=15)
@@ -831,12 +1019,6 @@ def show_teacher_classes_admin():
         bg=WHITE, fg=DARK,
         font=("Segoe UI", 10, "bold")
     ).pack(anchor="w", pady=(0, 6))
-
-    teachers = database.get_teachers()
-    teacher_options = {
-        teacher["username"]: teacher["id"]
-        for teacher in teachers
-    }
 
     teacher_var = tk.StringVar()
     teacher_dropdown = ttk.Combobox(
@@ -854,18 +1036,11 @@ def show_teacher_classes_admin():
         font=("Segoe UI", 10, "bold")
     ).pack(anchor="w", pady=(0, 6))
 
-    school_classes = [
-        "Primary 1", "Primary 2", "Primary 3",
-        "Primary 4", "Primary 5", "Primary 6",
-        "JSS 1", "JSS 2", "JSS 3",
-        "SS 1", "SS 2", "SS 3"
-    ]
-
     class_var = tk.StringVar()
     class_dropdown = ttk.Combobox(
         panel,
         textvariable=class_var,
-        values=school_classes,
+        values=list(class_ids.keys()),
         state="readonly",
         font=("Segoe UI", 10)
     )
@@ -882,23 +1057,24 @@ def show_teacher_classes_admin():
             )
             return
 
-        teacher_id = teacher_options[teacher_name]
-
-        success = database.assign_teacher_to_class(
-            teacher_id, class_name
-        )
-
-        if success:
+        try:
+            gui_data.assign_teacher_to_class(
+                current_workspace, teacher_options[teacher_name],
+                class_ids[class_name],
+            )
+        except sqlite3.IntegrityError:
+            messagebox.showwarning(
+                "Already Assigned",
+                "This teacher already has this class assigned for the current year."
+            )
+        except ValueError as error:
+            messagebox.showwarning("Assignment failed", str(error))
+        else:
             messagebox.showinfo(
                 "Success",
                 f"{class_name} assigned to {teacher_name}."
             )
             refresh_assignments()
-        else:
-            messagebox.showwarning(
-                "Already Assigned",
-                "This teacher already has this class assigned."
-            )
 
     make_button(
         panel, "Assign Class", assign_class
@@ -928,16 +1104,7 @@ def show_teacher_classes_admin():
     def refresh_assignments():
         assignment_list.delete(0, tk.END)
 
-        connection = database.get_connection()
-
-        rows = connection.execute("""
-            SELECT users.username, teacher_classes.class_name
-            FROM teacher_classes
-            JOIN users ON users.id = teacher_classes.teacher_id
-            ORDER BY users.username, teacher_classes.class_name
-        """).fetchall()
-
-        connection.close()
+        rows = gui_data.teacher_assignments(current_workspace)
 
         for row in rows:
             assignment_list.insert(
@@ -1099,9 +1266,14 @@ def update_topbar_user(user):
 def show_student_dashboard(user):
     clear_page()
 
+    portal = database.get_student_portal_context(user["id"])
+    profile = portal.get("profile") or {}
+    current_enrollment = portal.get("current_enrollment") or {}
+    attendance_summary = portal.get("attendance_summary") or {}
+
     page_heading(
         "Student Dashboard",
-        f"Welcome, {user['username']}! Here is your school overview."
+        f"Welcome, {profile.get('name') or user['username']}! Here is your school overview."
     )
 
     tk.Label(
@@ -1112,13 +1284,23 @@ def show_student_dashboard(user):
         font=("Segoe UI", 11, "bold")
     ).pack(anchor="w", padx=30, pady=15)
 
+    cards = tk.Frame(page_area, bg=BG)
+    cards.pack(fill="x", padx=24, pady=(0, 10))
     make_card(
-        page_area,
-        "Student ID",
-        user["username"],
-        BLUE,
-        "Your registered account"
-    )
+        cards, "Student ID", profile.get("reg_no") or user["username"],
+        BLUE, "Your registered account"
+    ).pack(side="left", fill="both", expand=True, padx=6)
+    make_card(
+        cards, "Current Class",
+        current_enrollment.get("class_name") or "—",
+        GREEN, "Your class this year"
+    ).pack(side="left", fill="both", expand=True, padx=6)
+    make_card(
+        cards, "Attendance Rate",
+        f"{attendance_summary['attendance_rate']:.1f}%"
+        if attendance_summary.get("attendance_rate") is not None else "—",
+        ORANGE, "Marked days on record"
+    ).pack(side="left", fill="both", expand=True, padx=6)
 
     tk.Label(
         page_area,
@@ -1127,21 +1309,6 @@ def show_student_dashboard(user):
         fg=DARK,
         font=("Segoe UI", 15, "bold")
     ).pack(anchor="w", padx=30, pady=(25, 10))
-
-    tk.Button(
-        page_area,
-        text="Mark Daily Attendance",
-        command=lambda: messagebox.showinfo(
-            "Attendance",
-            "Daily attendance will be implemented in the next module."
-        ),
-        bg=BLUE,
-        fg=WHITE,
-        font=("Segoe UI", 10, "bold"),
-        relief="flat",
-        padx=20,
-        pady=12
-    ).pack(anchor="w", padx=30, pady=8)
 
     tk.Button(
         page_area,
@@ -1157,9 +1324,9 @@ def show_student_dashboard(user):
 
 
 def show_my_results(user):
-    registration = database.get_student_reg_no(user["id"])
+    portal = database.get_student_portal_context(user["id"])
 
-    if not registration:
+    if portal.get("profile") is None:
         messagebox.showerror(
             "Student record not found",
             "Your account is not linked to a student record.",
@@ -1167,15 +1334,31 @@ def show_my_results(user):
         )
         return
 
-    student = find_student(registration)
+    term_results = portal.get("term_results") or []
 
-    if student is None:
-        messagebox.showerror(
-            "Student record not found",
-            "Your student record could not be found.",
+    if not term_results:
+        messagebox.showinfo(
+            "No results",
+            "No results have been recorded for your account yet.",
             parent=root
         )
         return
+
+    latest = term_results[0]
+    student = {
+        "name": portal["profile"]["name"],
+        "reg_no": portal["reg_no"],
+        "subjects": {
+            item["name"]: item["score"]
+            for item in latest.get("subjects", [])
+        },
+        "total": latest.get("total"),
+        "average": latest.get("average"),
+        "grade": (
+            database.calculate_grade(latest["average"])
+            if latest.get("average") is not None else None
+        ),
+    }
 
     show_result_window(student)
 
@@ -1285,7 +1468,19 @@ def show_teacher_scores_page(user):
         "Record scores only for students in your assigned classes."
     )
 
-    assigned_classes = database.get_teacher_classes(user["id"])
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Your school has not set a current academic year yet.",
+            parent=root,
+        )
+        show_teacher_dashboard(user)
+        return
+
+    assigned_ids, assigned_classes = gui_data.teacher_class_ids(
+        current_workspace, user["id"]
+    )
+    class_ids = dict(zip(assigned_classes, assigned_ids))
 
     tk.Button(
         page_area,
@@ -1315,7 +1510,7 @@ def show_teacher_scores_page(user):
     section_title(
         panel,
         "Score information",
-        "Select your assigned class and enter the student's registration number."
+        "Select your assigned class, term, and enter the student's registration number."
     )
 
     class_dropdown = ttk.Combobox(
@@ -1327,24 +1522,51 @@ def show_teacher_scores_page(user):
     class_dropdown.pack(fill="x", pady=(0, 15))
     class_dropdown.set("Select class")
 
+    terms = current_workspace.get("terms") or []
+    term_options = [term["name"] for term in terms]
+    term_ids = {term["name"]: term["id"] for term in terms}
+    term_dropdown = ttk.Combobox(
+        panel, values=term_options, state="readonly", font=("Segoe UI", 10)
+    )
+    term_dropdown.pack(fill="x", pady=(0, 15))
+    term_dropdown.set(term_options[0] if len(term_options) == 1 else "Select term")
+
     registration_entry = add_labeled_entry(
         panel,
         "Registration number"
     )
 
+    subject_frame = tk.Frame(panel, bg=WHITE)
+    subject_frame.pack(fill="x", pady=(8, 0))
+    section_title(subject_frame, "Subject scores", "Pick a class, then load its offered subjects.")
+
     score_entries = {}
 
-    for subject in main.SUBJECTS:
-        score_entries[subject] = add_labeled_entry(
-            panel,
-            f"{subject} score"
+    def load_subjects():
+        if class_dropdown.get() not in class_ids:
+            messagebox.showwarning(
+                "Select class", "Please select one of your assigned classes.",
+                parent=root,
+            )
+            return
+        for widget in subject_frame.winfo_children():
+            widget.destroy()
+        score_entries.clear()
+        offered = database.get_school_class_subjects(
+            current_workspace["school_id"], class_ids[class_dropdown.get()]
         )
+        subjects = offered or ["Mathematics", "English", "Biology"]
+        for subject in subjects:
+            score_entries[subject] = add_labeled_entry(
+                subject_frame, f"{subject} score"
+            )
 
     def save_scores():
         selected_class = class_dropdown.get()
+        selected_term = term_dropdown.get()
         registration = registration_entry.get().strip()
 
-        if selected_class not in assigned_classes:
+        if selected_class not in class_ids:
             messagebox.showerror(
                 "Invalid class",
                 "Select one of your assigned classes.",
@@ -1352,11 +1574,11 @@ def show_teacher_scores_page(user):
             )
             return
 
-        if selected_class not in database.get_teacher_classes(user["id"]):
+        if not score_entries or selected_term not in term_ids:
             messagebox.showerror(
-                "Access denied",
-                "You are no longer assigned to this class.",
-                parent=root
+                "Missing selection",
+                "Load the class subjects and select a term.",
+                parent=root,
             )
             return
 
@@ -1368,26 +1590,7 @@ def show_teacher_scores_page(user):
             )
             return
 
-        student = find_student(registration)
-
-        if student is None:
-            messagebox.showerror(
-                "Student not found",
-                "No student has that registration number.",
-                parent=root
-            )
-            return
-
-        if student.get("class_name") != selected_class:
-            messagebox.showerror(
-                "Access denied",
-                "This student does not belong to the selected class.",
-                parent=root
-            )
-            return
-
         scores = {}
-
         for subject, entry in score_entries.items():
             try:
                 score = float(entry.get())
@@ -1409,15 +1612,19 @@ def show_teacher_scores_page(user):
 
             scores[subject] = score
 
-        total = sum(scores.values())
-        average = total / len(main.SUBJECTS)
-
-        student["subjects"] = scores
-        student["total"] = total
-        student["average"] = average
-        student["grade"] = main.calculate_grade(average)
-
-        main.save_students()
+        try:
+            gui_data.save_scores(
+                current_workspace, term_ids[selected_term], registration,
+                scores, user["id"],
+                teacher_id=user["id"], class_id=class_ids[selected_class],
+            )
+        except (ValueError, sqlite3.IntegrityError) as error:
+            messagebox.showerror(
+                "Unable to save scores",
+                str(error) or "The scores could not be saved.",
+                parent=root,
+            )
+            return
 
         messagebox.showinfo(
             "Success",
@@ -1426,6 +1633,8 @@ def show_teacher_scores_page(user):
         )
 
         show_teacher_dashboard(user)
+
+    make_button(subject_frame, "Load subjects", load_subjects).pack(anchor="w", pady=(10, 0))
 
     actions = tk.Frame(panel, bg=WHITE)
     actions.pack(fill="x", pady=(20, 0))
@@ -1452,7 +1661,22 @@ def show_teacher_results_page(user):
         "View academic results for students in your assigned classes."
     )
 
-    assigned_classes = database.get_teacher_classes(user["id"])
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Your school has not set a current academic year yet.",
+            parent=root,
+        )
+        show_teacher_dashboard(user)
+        return
+
+    assigned_ids, assigned_classes = gui_data.teacher_class_ids(
+        current_workspace, user["id"]
+    )
+    class_ids = dict(zip(assigned_classes, assigned_ids))
+    terms = current_workspace.get("terms") or []
+    term_options = [term["name"] for term in terms]
+    term_ids = {term["name"]: term["id"] for term in terms}
 
     tk.Button(
         page_area,
@@ -1479,58 +1703,41 @@ def show_teacher_results_page(user):
     )
     panel.pack(fill="both", expand=True, padx=30, pady=5)
 
+    selector_row = tk.Frame(panel, bg=WHITE)
+    selector_row.pack(fill="x", pady=(0, 12))
     tk.Label(
-        panel,
-        text="Select class",
-        bg=WHITE,
-        fg=DARK,
+        selector_row, text="Class: ", bg=WHITE, fg=DARK,
         font=("Segoe UI", 10, "bold")
-    ).pack(anchor="w")
-
+    ).pack(side="left")
     class_dropdown = ttk.Combobox(
-        panel,
-        values=assigned_classes,
-        state="readonly",
-        font=("Segoe UI", 10)
+        selector_row, values=assigned_classes, state="readonly",
+        font=("Segoe UI", 10),
     )
-    class_dropdown.pack(fill="x", pady=(5, 15))
-    class_dropdown.set("Select class")
-
-    columns = (
-        "name", "registration", "maths", "english",
-        "biology", "total", "average", "grade"
+    class_dropdown.pack(side="left", padx=(4, 12))
+    class_dropdown.set(assigned_classes[0] if assigned_classes else "Select class")
+    tk.Label(
+        selector_row, text="Term: ", bg=WHITE, fg=DARK,
+        font=("Segoe UI", 10, "bold")
+    ).pack(side="left")
+    term_dropdown = ttk.Combobox(
+        selector_row, values=term_options, state="readonly", font=("Segoe UI", 10)
     )
+    term_dropdown.pack(side="left", padx=(4, 0))
+    term_dropdown.set(term_options[-1] if term_options else "Select term")
 
-    table = ttk.Treeview(
-        panel,
-        columns=columns,
-        show="headings"
-    )
-
-    headings = {
-        "name": "STUDENT",
-        "registration": "REGISTRATION NO.",
-        "maths": "MATHEMATICS",
-        "english": "ENGLISH",
-        "biology": "BIOLOGY",
-        "total": "TOTAL",
-        "average": "AVERAGE",
-        "grade": "GRADE",
-    }
-
-    for col in columns:
-        table.heading(col, text=headings[col])
-        table.column(col, width=115, anchor="center")
-
-    table.column("name", width=160, anchor="w")
-    table.column("registration", width=140)
-
-    table.pack(fill="both", expand=True)
+    table = ttk.Treeview(panel, show="headings")
+    y_scroll = ttk.Scrollbar(panel, orient="vertical", command=table.yview)
+    x_scroll = ttk.Scrollbar(panel, orient="horizontal", command=table.xview)
+    table.configure(yscrollcommand=y_scroll.set, xscrollcommand=x_scroll.set)
+    table.pack(side="top", fill="both", expand=True)
+    y_scroll.pack(side="right", fill="y")
+    x_scroll.pack(side="bottom", fill="x")
 
     def load_results():
         selected_class = class_dropdown.get()
+        selected_term = term_dropdown.get()
 
-        if selected_class not in assigned_classes:
+        if selected_class not in class_ids:
             messagebox.showerror(
                 "Invalid class",
                 "Select one of your assigned classes.",
@@ -1538,42 +1745,53 @@ def show_teacher_results_page(user):
             )
             return
 
-        if selected_class not in database.get_teacher_classes(user["id"]):
+        if selected_term not in term_ids:
             messagebox.showerror(
-                "Access denied",
-                "You are no longer assigned to this class.",
-                parent=root
+                "Invalid term", "Select a term.", parent=root
             )
             return
 
+        results = gui_data.results_view(
+            current_workspace, term_ids[selected_term],
+            teacher_id=user["id"], class_id=class_ids[selected_class],
+        )
+        subjects = []
+        for row in results:
+            for subject in row.get("subjects", {}):
+                if subject not in subjects:
+                    subjects.append(subject)
+        subjects.sort(key=str.casefold)
+
+        table.configure(
+            columns=("name", "registration") + tuple(subjects)
+            + ("total", "average", "grade")
+        )
+        table.heading("name", text="STUDENT")
+        table.column("name", width=160, anchor="w")
+        table.heading("registration", text="REGISTRATION NO.")
+        table.column("registration", width=140)
+        for subject in subjects:
+            table.heading(subject, text=subject)
+            table.column(subject, width=100, anchor="center")
+        table.heading("total", text="TOTAL")
+        table.column("total", width=90, anchor="center")
+        table.heading("average", text="AVERAGE")
+        table.column("average", width=90, anchor="center")
+        table.heading("grade", text="GRADE")
+        table.column("grade", width=70, anchor="center")
+
         for item in table.get_children():
             table.delete(item)
-
-        for student in main.students:
-            if student.get("class_name") != selected_class:
-                continue
-
-            subjects = student.get("subjects", {})
-            average = student.get("average")
-
-            if average is None:
-                values = (
-                    student.get("name", ""),
-                    student.get("reg_no", ""),
-                    "-", "-", "-", "-", "Pending", "-"
-                )
-            else:
-                values = (
-                    student.get("name", ""),
-                    student.get("reg_no", ""),
-                    subjects.get("Mathematics", "-"),
-                    subjects.get("English", "-"),
-                    subjects.get("Biology", "-"),
-                    student.get("total", "-"),
-                    f"{average:.2f}%",
-                    student.get("grade", "-"),
-                )
-
+        for row in results:
+            subjects_map = row.get("subjects", {})
+            values = (
+                row.get("name", ""),
+                row.get("reg_no", ""),
+                *(subjects_map.get(subject, "-") for subject in subjects),
+                row.get("total", "-"),
+                f"{row['average']:.2f}%" if row.get("average") is not None else "Pending",
+                row.get("grade") or "-",
+            )
             table.insert("", "end", values=values)
 
     make_button(
@@ -1581,6 +1799,7 @@ def show_teacher_results_page(user):
         "Load Results",
         load_results
     ).pack(anchor="w", pady=(15, 0))
+    load_results()
 
 def show_teacher_assigned_classes(user):
     clear_page()
@@ -1601,7 +1820,10 @@ def show_teacher_assigned_classes(user):
         cursor="hand2"
     ).pack(anchor="w", padx=30, pady=10)
 
-    assigned_classes = database.get_teacher_classes(user["id"])
+    _, assigned_classes = (
+        gui_data.teacher_class_ids(current_workspace, user["id"])
+        if current_workspace else ([], [])
+    )
 
     panel = tk.Frame(
         page_area,
@@ -1665,7 +1887,10 @@ def show_teacher_dashboard(user):
         "Your registered account"
     )
 
-    assigned_classes = database.get_teacher_classes(user["id"])
+    _, assigned_classes = (
+        gui_data.teacher_class_ids(current_workspace, user["id"])
+        if current_workspace else ([], [])
+    )
 
     tk.Label(
         page_area,
@@ -1765,7 +1990,28 @@ def show_attendance_page(user):
     font=("Segoe UI", 10, "bold")
     ).pack(anchor="w", padx=30, pady=5)
 
-    database.initialize_database()
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Your school has not set a current academic year yet.",
+            parent=root,
+        )
+        show_teacher_dashboard(user)
+        return
+
+    assigned_ids, assigned_classes = gui_data.teacher_class_ids(
+        current_workspace, user["id"]
+    )
+    class_ids = dict(zip(assigned_classes, assigned_ids))
+
+    if not assigned_classes:
+        messagebox.showinfo(
+            "No assigned classes",
+            "You have not been assigned to any class yet.",
+            parent=root,
+        )
+        show_teacher_dashboard(user)
+        return
 
     panel = tk.Frame(page_area, bg=WHITE, padx=25, pady=25)
     panel.pack(fill="both", expand=True, padx=30, pady=20)
@@ -1777,8 +2023,6 @@ def show_attendance_page(user):
         fg=DARK,
         font=("Segoe UI", 10, "bold")
     ).pack(anchor="w", pady=5)
-
-    school_classes =  assigned_classes = database.get_teacher_classes(user["id"])
 
     class_dropdown = ttk.Combobox(
         panel,
@@ -1808,7 +2052,7 @@ def show_attendance_page(user):
             )
             return
 
-        if selected_class not in assigned_classes:
+        if selected_class not in class_ids:
             messagebox.showerror(
                 "Access Denied",
                 "You are not assigned to this class.",
@@ -1816,10 +2060,9 @@ def show_attendance_page(user):
             )
             return
 
-        class_students = [
-            student for student in main.students
-            if student.get("class_name") == selected_class
-        ]
+        class_students = gui_data.class_roster(
+            current_workspace, class_ids[selected_class], teacher_id=user["id"]
+        )
 
         if not class_students:
             tk.Label(
@@ -1865,56 +2108,27 @@ def show_attendance_page(user):
             attendance_entries.append((student, status))
 
         def save_attendance():
-            if selected_class not in database.get_teacher_classes(user["id"]):
-                messagebox.showerror(
-                    "Access Denied",
-                    "You are no longer assigned to this class.",
-                    parent=root
-                )
-                return
-            connection = database.get_connection()
-
+            statuses = {
+                student["enrollment_id"]: status.get()
+                for student, status in attendance_entries
+            }
             try:
-                cursor = connection.cursor()
-
-                for student, status in attendance_entries:
-                    cursor.execute("""
-                        INSERT INTO attendance (
-                            reg_no, class_name,
-                            attendance_date, status, marked_by
-                        )
-                        VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT(reg_no, attendance_date)
-                        DO UPDATE SET
-                            class_name = excluded.class_name,
-                            status = excluded.status,
-                            marked_by = excluded.marked_by
-                    """, (
-                        student["reg_no"],
-                        selected_class,
-                        date.today().isoformat(),
-                        status.get(),
-                        user["id"]
-                    ))
-
-                connection.commit()
-
-                messagebox.showinfo(
-                    "Success",
-                    "Attendance saved successfully.",
-                    parent=root
+                gui_data.save_day_attendance(
+                    current_workspace, class_ids[selected_class],
+                    date.today().isoformat(), statuses, user["id"],
                 )
-
-            except Exception as error:
-                connection.rollback()
+            except (ValueError, sqlite3.IntegrityError) as error:
                 messagebox.showerror(
                     "Attendance Error",
-                    str(error),
-                    parent=root
+                    str(error) or "Attendance could not be saved.",
+                    parent=root,
                 )
-
-            finally:
-                connection.close()
+                return
+            messagebox.showinfo(
+                "Success",
+                "Attendance saved successfully.",
+                parent=root
+            )
 
         tk.Button(
             attendance_frame,
@@ -1960,12 +2174,22 @@ def show_attendance_history(user):
     font=("Segoe UI", 10, "bold")
     ).pack(anchor="w", padx=30, pady=5)
 
-    database.initialize_database()
+    if current_workspace is None:
+        messagebox.showwarning(
+            "No workspace",
+            "Your school has not set a current academic year yet.",
+            parent=root,
+        )
+        show_teacher_dashboard(user)
+        return
+
+    assigned_ids, assigned_classes = gui_data.teacher_class_ids(
+        current_workspace, user["id"]
+    )
+    class_ids = dict(zip(assigned_classes, assigned_ids))
 
     panel = tk.Frame(page_area, bg=WHITE, padx=25, pady=25)
     panel.pack(fill="both", expand=True, padx=30, pady=20)
-
-    assigned_classes = database.get_teacher_classes(user["id"])
 
     tk.Label(
         panel,
@@ -2016,7 +2240,7 @@ def show_attendance_history(user):
             )
             return
 
-        if selected_class not in database.get_teacher_classes(user["id"]):
+        if selected_class not in class_ids:
             messagebox.showerror(
                 "Access Denied",
                 "You are not assigned to this class.",
@@ -2034,25 +2258,9 @@ def show_attendance_history(user):
             )
             return
 
-        connection = database.get_connection()
-
-        try:
-            records = connection.execute("""
-                SELECT
-                    attendance.reg_no,
-                    attendance.status,
-                    attendance.marked_by,
-                    users.username AS teacher
-                FROM attendance
-                LEFT JOIN users
-                    ON attendance.marked_by = users.id
-                WHERE attendance.class_name = ?
-                AND attendance.attendance_date = ?
-                ORDER BY attendance.reg_no
-            """, (selected_class, selected_date)).fetchall()
-
-        finally:
-            connection.close()
+        records = gui_data.attendance_for_class(
+            current_workspace, class_ids[selected_class], selected_date
+        )
 
         if not records:
             tk.Label(
@@ -2081,21 +2289,11 @@ def show_attendance_history(user):
             row = tk.Frame(history_frame, bg=WHITE)
             row.pack(fill="x", pady=3)
 
-            student = next(
-                (
-                    s for s in main.students
-                    if s.get("reg_no", "").lower() == record["reg_no"].lower()
-                ),
-                None
-            )
-
-            student_name = student["name"] if student else "Unknown Student"
-
             values = (
-                student_name,
+                record["name"] or "Unknown Student",
                 record["reg_no"],
-                record["status"],
-                record["teacher"] or f"User ID {record['marked_by']}"
+                record["status"] or "Not marked",
+                record["marked_by"] or "—",
             )
 
             for value in values:
@@ -2132,9 +2330,10 @@ def show_attendance_history(user):
 
 
 def logout():
-    global current_user
+    global current_user, current_workspace
 
     current_user = None
+    current_workspace = None
 
     sidebar.pack_forget()
     main_area.pack_forget()
@@ -2175,10 +2374,29 @@ def handle_login(username_entry, password_entry):
 
     if user["role"] == "admin":
         sidebar.pack(side="left", fill="y")
+        if resolve_workspace(user) is None:
+            messagebox.showwarning(
+                "Workspace not ready",
+                "Set up your school and a current academic year first using the "
+                "web application, then log in to the desktop client again.",
+                parent=root
+            )
+            logout()
+            return
         show_dashboard()
 
     elif user["role"] == "teacher":
         sidebar.pack_forget()
+        if resolve_workspace(user) is None:
+            messagebox.showwarning(
+                "Workspace not ready",
+                "Your school has not set a current academic year yet, or you "
+                "have not been assigned to a school. Ask an administrator to "
+                "finish the setup in the web application.",
+                parent=root
+            )
+            logout()
+            return
         show_teacher_dashboard(user)
 
     elif user["role"] == "student":
