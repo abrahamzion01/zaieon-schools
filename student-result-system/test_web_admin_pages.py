@@ -785,8 +785,9 @@ def test_registration_creates_school_profile_and_year_enrollment(admin_client, t
 
     assert response.status_code == 200
     assert b"Student registered successfully!" in response.data
-    saved_students = json.loads((tmp_path / "students.json").read_text())
-    assert saved_students[-1]["class_name"] == "Primary 1"
+    # Registration is fully SQLite-backed: the legacy JSON store is untouched.
+    assert not (tmp_path / "students.json").exists()
+    assert [student["reg_no"] for student in main.students] == ["REG-TEST-1"]
 
     connection = database.get_connection()
     try:

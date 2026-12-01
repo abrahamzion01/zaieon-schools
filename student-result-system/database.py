@@ -316,6 +316,21 @@ def _validated_date(value, field_name):
         raise ValueError(f"{field_name} must be a valid YYYY-MM-DD date.") from error
 
 
+def calculate_grade(average):
+    """Convert an average score into a letter grade."""
+    if average >= 70:
+        return "A"
+    if average >= 60:
+        return "B"
+    if average >= 50:
+        return "C"
+    if average >= 45:
+        return "D"
+    if average >= 40:
+        return "E"
+    return "F"
+
+
 def create_school(name, code=None):
     """Create a school tenant and return its database ID."""
     name = (name or "").strip()
@@ -679,6 +694,51 @@ def get_school_context(school_id):
             JOIN academic_years ON academic_years.school_id = schools.id
             WHERE schools.id = ? AND academic_years.is_current = 1
         """, (school_id,)).fetchone()
+
+
+def get_user_workspace(user_id, role):
+    """Return a logged-in user's single school workspace, or None.
+
+    Used by desktop clients to resolve the school, current academic year and
+    terms for an administrator or teacher account.
+    """
+    memberships = get_school_memberships(user_id)
+    schools = [
+        membership for membership in memberships
+        if membership["role"] == role
+    ]
+    if len(schools) != 1:
+        return None
+    context = get_school_context(schools[0]["school_id"])
+    if context is None:
+        return None
+    return {
+        "school_id": context["school_id"],
+        "school_name": context["school_name"],
+        "academic_year_id": context["academic_year_id"],
+        "academic_year_name": context["academic_year_name"],
+        "terms": get_terms_for_year(context["academic_year_id"]),
+    }
+
+
+def search_students(school_id, query):
+    """Case-insensitive student lookup for one school's active records."""
+    query = (query or "").strip()
+    if not query:
+        return []
+    pattern = f"%{query.casefold()}%"
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT students.id AS student_id,
+                   students.registration_number AS reg_no,
+                   students.full_name AS name
+            FROM students
+            WHERE students.school_id = ?
+              AND students.is_active = 1
+              AND (lower(students.registration_number) LIKE ?
+                   OR lower(students.full_name) LIKE ?)
+            ORDER BY students.full_name, students.registration_number
+        """, (school_id, pattern, pattern)).fetchall()
 
 
 def get_school_count():

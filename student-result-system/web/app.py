@@ -1393,13 +1393,6 @@ def register_student():
             flash("Please enter a valid student name.")
             return redirect(url_for("register_student"))
 
-        if any(
-            student.get("reg_no", "").lower() == registration.lower()
-            for student in main.students
-        ):
-            flash("That registration number already exists.")
-            return redirect(url_for("register_student"))
-
         temporary_password = secrets.token_urlsafe(9)
 
         user_id = authentication.register_student_with_enrollment(
@@ -1416,18 +1409,6 @@ def register_student():
         if user_id is None:
             flash("Account creation failed. Check the username and registration number.")
             return redirect(url_for("register_student"))
-
-        main.students.append({
-            "name": name,
-            "reg_no": registration,
-            "class_name": school_class["name"],
-            "subjects": {},
-            "total": None,
-            "average": None,
-            "grade": None
-        })
-
-        main.save_students()
 
         return render_template(
             "register.html",
