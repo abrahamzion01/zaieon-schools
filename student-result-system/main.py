@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 
+import database
+
 students = []
 
 SUBJECTS = ["Mathematics", "English", "Biology"]
@@ -64,18 +66,8 @@ def register_student():
 
 # Calculate grade
 def calculate_grade(average):
-    if average >= 70:
-        return "A"
-    elif average >= 60:
-        return "B"
-    elif average >= 50:
-        return "C"
-    elif average >= 45:
-        return "D"
-    elif average >= 40:
-        return "E"
-    else:
-        return "F"
+    # Delegates to database.calculate_grade so grading logic has one source.
+    return database.calculate_grade(average)
 
 
 # Enter student scores

@@ -157,3 +157,63 @@ def test_teacher_listing_is_scoped_to_school_membership(school_database):
     assert listing_b == {member_b, unassigned}
     assert member_b not in listing_a
     assert member_a not in listing_b
+
+
+def test_get_user_workspace_resolves_school_year_and_terms(school_database):
+    import authentication
+
+    assert authentication.register_user("ws-admin", "AdminPassword123", "admin")
+    with school_database.get_connection() as connection:
+        admin_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?", ("ws-admin",)
+        ).fetchone()["id"]
+
+    setup = school_database.setup_initial_school(
+        admin_id, "Workspace School", "WS", "2026/2027",
+        "2026-09-01", "2027-07-31", ["Primary 1"],
+    )
+    term_id = school_database.create_term(
+        setup["academic_year_id"], "First Term", 1,
+        "2026-09-01", "2026-12-18",
+    )
+
+    workspace = school_database.get_user_workspace(admin_id, "admin")
+
+    assert workspace is not None
+    assert workspace["school_id"] == setup["school_id"]
+    assert workspace["school_name"] == "Workspace School"
+    assert workspace["academic_year_id"] == setup["academic_year_id"]
+    assert workspace["academic_year_name"] == "2026/2027"
+    assert [term["id"] for term in workspace["terms"]] == [term_id]
+
+    # The account is an admin, not a teacher or student, so only the admin
+    # role resolves to a workspace.
+    assert school_database.get_user_workspace(admin_id, "teacher") is None
+    assert school_database.get_user_workspace(admin_id, "student") is None
+    assert school_database.get_user_workspace(99999, "admin") is None
+
+
+def test_search_students_is_scoped_and_case_insensitive(school_database):
+    school_id = school_database.create_school("Search School")
+    other_school_id = school_database.create_school("Other School")
+    year_id = school_database.create_academic_year(
+        school_id, "2026/2027", "2026-09-01", "2027-07-31"
+    )
+    class_id = school_database.create_class(school_id, "Primary 1")
+
+    ada = school_database.create_student(school_id, "REG-ADA-1", "Ada Obi")
+    boye = school_database.create_student(school_id, "REG-BOYE-1", "Boye")
+    school_database.create_student(other_school_id, "REG-ADA-1", "Ada Obi")
+    school_database.enroll_student(ada, class_id, year_id, "2026-09-02")
+    school_database.enroll_student(boye, class_id, year_id, "2026-09-02")
+
+    by_name = school_database.search_students(school_id, "ada obi")
+    assert [row["reg_no"] for row in by_name] == ["REG-ADA-1"]
+
+    by_reg = school_database.search_students(school_id, "reg-boye-1")
+    assert [row["name"] for row in by_reg] == ["Boye"]
+
+    # Records in other schools never leak into the search.
+    assert len(school_database.search_students(school_id, "REG-ADA-1")) == 1
+    assert school_database.search_students(school_id, "") == []
+    assert school_database.search_students(99999, "ada") == []
