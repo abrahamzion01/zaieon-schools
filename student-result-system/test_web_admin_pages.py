@@ -168,10 +168,10 @@ def test_results_page_saves_valid_scores(admin_client):
     response = admin_client.post("/results", data={
         "reg_no": "REG-TEST-1",
         "term_id": str(term_id),
-        "subject": ["Mathematics", "English", "Biology"],
-        "score_Mathematics": "90",
-        "score_English": "80",
-        "score_Biology": "70",
+        "subject": ["English Studies", "Mathematics", "Basic Science and Technology"],
+        "score_English Studies": "90",
+        "score_Mathematics": "80",
+        "score_Basic Science and Technology": "70",
     }, follow_redirects=True)
 
     assert response.status_code == 200
@@ -180,7 +180,9 @@ def test_results_page_saves_valid_scores(admin_client):
         school_id, school["academic_year_id"], term_id
     )
     assert results[0]["subjects"] == {
-        "Biology": 70, "English": 80, "Mathematics": 90
+        "English Studies": 90,
+        "Mathematics": 80,
+        "Basic Science and Technology": 70,
     }
     assert results[0]["total"] == 240
     assert results[0]["average"] == 80
@@ -522,10 +524,10 @@ def test_teacher_can_enter_results_only_for_assigned_class(teacher_client):
         "class_id": str(primary_one_id),
         "term_id": str(term_id),
         "reg_no": "REG-ASSIGNED",
-        "subject": ["Mathematics", "English", "Biology"],
+        "subject": ["Mathematics", "English Studies", "Basic Science and Technology"],
         "score_Mathematics": "91",
-        "score_English": "82",
-        "score_Biology": "73",
+        "score_English Studies": "82",
+        "score_Basic Science and Technology": "73",
     }, follow_redirects=True)
     assert response.status_code == 200
     assert b"Results saved for Assigned Student." in response.data

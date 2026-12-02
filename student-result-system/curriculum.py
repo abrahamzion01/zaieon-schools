@@ -29,11 +29,31 @@ JUNIOR_GROUPS = [
     {"name": "Optional languages", "subjects": ["French", "Arabic Language"]},
 ]
 
+# Nine Nigerian National Curriculum subjects for primary classes (the
+# 9-Year Basic Education Curriculum core set, named consistently with the
+# secondary lists above).
+PRIMARY_SUBJECTS = [
+    "English Studies",
+    "Mathematics",
+    "Basic Science and Technology",
+    "National Values Education",
+    "Cultural and Creative Arts",
+    "Business Studies",
+    "Christian Religious Studies",
+    "Islamic Studies",
+    "Yoruba",
+]
+
 SENIOR_CORE = [
     "English Language",
     "General Mathematics",
     "Citizenship and Heritage Studies",
     "Digital Technologies",
+    "Physical Education",
+    "Geography",
+    "Nigerian History",
+    "Economics",
+    "Agriculture",
 ]
 
 SENIOR_GROUPS = [
@@ -94,8 +114,8 @@ def subject_guidance_for_class(class_name):
         )
     if normalized.startswith(("ss", "senior secondary")):
         return (
-            "NERDC SSS offers 8–9 subjects: five core subjects, including one "
-            "trade subject, plus 3–4 electives from the fields below."
+            "NERDC SSS offers 8–9 subjects: the nine core subjects, including "
+            "one trade subject, plus electives from the fields below."
         )
     return "Select the subjects this student takes and enter a score for each checked subject."
 
