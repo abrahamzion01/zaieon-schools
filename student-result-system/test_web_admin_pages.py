@@ -1345,3 +1345,77 @@ def test_secret_key_is_stable_across_restarts(tmp_path, monkeypatch):
     assert first == second
     assert len(first) == 64
     assert key_file.exists()
+
+
+def test_login_is_rate_limited_after_repeated_failures(admin_client):
+    """Repeated failed logins lock the account, then a wait recovers it."""
+    original_limit = web_app.LOGIN_ATTEMPT_LIMIT
+    original_window = web_app.LOGIN_LOCKOUT_SECONDS
+    web_app.LOGIN_ATTEMPT_LIMIT = 3
+    web_app.LOGIN_LOCKOUT_SECONDS = 60
+    web_app._failed_login_attempts.clear()
+    try:
+        for _ in range(3):
+            response = admin_client.post(
+                "/login",
+                data={"username": "admin-test", "password": "wrong-password"},
+                follow_redirects=True,
+            )
+            assert b"Invalid username or password." in response.data
+
+        # Once the threshold is crossed, even the correct password is refused.
+        locked = admin_client.post(
+            "/login",
+            data={
+                "username": "admin-test",
+                "password": "AdministratorPassword123",
+            },
+            follow_redirects=True,
+        )
+        assert b"Too many failed sign-in attempts" in locked.data
+
+        # After the lockout window passes, sign-in succeeds again.
+        web_app._failed_login_attempts.clear()
+        recovered = admin_client.post(
+            "/login",
+            data={
+                "username": "admin-test",
+                "password": "AdministratorPassword123",
+            },
+        )
+        assert recovered.status_code == 302
+        assert recovered.headers["Location"].endswith("/dashboard")
+    finally:
+        web_app.LOGIN_ATTEMPT_LIMIT = original_limit
+        web_app.LOGIN_LOCKOUT_SECONDS = original_window
+        web_app._failed_login_attempts.clear()
+
+
+def test_successful_login_clears_failed_attempts(admin_client):
+    """A successful sign-in resets the failed-attempt counter."""
+    web_app._failed_login_attempts.clear()
+    try:
+        admin_client.post(
+            "/login", data={"username": "admin-test", "password": "wrong"}
+        )
+        success = admin_client.post(
+            "/login",
+            data={
+                "username": "admin-test",
+                "password": "AdministratorPassword123",
+            },
+        )
+        assert success.status_code == 302
+        assert success.headers["Location"].endswith("/dashboard")
+
+        # A later failure is the first of a new batch, not attempt number two.
+        # (Each failure records one per-IP entry, so a cleared counter leaves
+        # exactly one entry after the new failed login.)
+        admin_client.post(
+            "/login", data={"username": "admin-test", "password": "wrong-again"}
+        )
+        ip_attempts = web_app._failed_login_attempts.get("ip:127.0.0.1")
+        assert ip_attempts is not None
+        assert len(ip_attempts) == 1
+    finally:
+        web_app._failed_login_attempts.clear()

@@ -5,6 +5,8 @@ import hmac
 import os
 import re
 import sqlite3
+import time
+from collections import defaultdict, deque
 
 from flask import (
     Flask, render_template, request,
@@ -95,6 +97,47 @@ def csrf_protect():
 @app.context_processor
 def inject_csrf_token():
     return {"csrf_token": generate_csrf_token}
+
+
+# Number of failed sign-in attempts allowed within the lockout window
+# before the login route refuses further attempts for that client.
+LOGIN_ATTEMPT_LIMIT = 5
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+# Failed login attempts keyed by "ip:..." (client-wide) and
+# "user:ip:username" (account-wide) so guessing is throttled per machine
+# and per account without locking a whole school out after one bad guess.
+_failed_login_attempts = defaultdict(deque)
+
+
+def _login_attempt_keys(username):
+    remote = (request.remote_addr or "unknown").strip()
+    return [
+        f"ip:{remote}",
+        f"user:{remote}:{(username or '').strip().casefold()}",
+    ]
+
+
+def _login_attempts_locked(keys, now=None):
+    now = time.time() if now is None else now
+    for key in keys:
+        attempts = _failed_login_attempts[key]
+        while attempts and now - attempts[0] > LOGIN_LOCKOUT_SECONDS:
+            attempts.popleft()
+        if len(attempts) >= LOGIN_ATTEMPT_LIMIT:
+            return True
+    return False
+
+
+def _record_failed_login(keys, now=None):
+    now = time.time() if now is None else now
+    for key in keys:
+        _failed_login_attempts[key].append(now)
+
+
+def _clear_failed_logins(keys):
+    for key in keys:
+        _failed_login_attempts.pop(key, None)
 
 
 def _scores_for_selected_subjects(allowed_subjects):
@@ -281,13 +324,23 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        attempt_keys = _login_attempt_keys(username)
+
+        if _login_attempts_locked(attempt_keys):
+            flash(
+                "Too many failed sign-in attempts for this account or machine. "
+                "Please wait a while and try again later."
+            )
+            return redirect(url_for("login"))
 
         user = authentication.login_user(username, password)
 
         if user is None:
+            _record_failed_login(attempt_keys)
             flash("Invalid username or password.")
             return redirect(url_for("login"))
 
+        _clear_failed_logins(attempt_keys)
         session.clear()
         session["user_id"] = user["id"]
         session["username"] = user["username"]
