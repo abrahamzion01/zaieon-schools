@@ -1,21 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register Student | ZAIEON Schools</title>
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "landing.html" %}
 
-    <header>
-        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
-             alt="ZAIEON Schools Logo">
-        <h1>ZAIEON Schools</h1>
-        <p>Learn • Achieve • Excel.</p>
-    </header>
+{% block title %}Register Student | ZAIEON Schools{% endblock %}
 
+{% block landing_content %}
     <main class="login-main">
         <div class="login-card">
             <h2>Register New Student</h2>
@@ -23,13 +10,7 @@
                 Create a student record and login account.
             </p>
 
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
+            {% include "_flash.html" %}
 
             {% if temporary_password %}
                 <div class="flash-message flash-success">
@@ -81,11 +62,4 @@
             </a>
         </div>
     </main>
-
-    <footer>
-        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
-        <p>Powered by ZAIEON Technologies</p>
-    </footer>
-
-</body>
-</html>
+{% endblock %}

@@ -1,18 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Set Up School | ZAIEON Schools</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-    <header>
-        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}" alt="ZAIEON Schools Logo">
-        <h1>ZAIEON Schools</h1>
-        <p>Empowering Schools. Developing Futures.</p>
-    </header>
+{% extends "landing.html" %}
 
+{% block title %}Set Up School | ZAIEON Schools{% endblock %}
+
+{% block tagline %}Empowering Schools. Developing Futures.{% endblock %}
+
+{% block landing_content %}
     <main class="login-main">
         <section class="login-card">
             {% if already_configured %}
@@ -22,11 +14,7 @@
                 <h2>Set up your school</h2>
                 <p class="login-description">Add your school and current academic year. We’ll prepare the standard primary and secondary classes for you.</p>
 
-                {% with messages = get_flashed_messages() %}
-                    {% if messages %}
-                        {% for message in messages %}<div class="flash-message">{{ message }}</div>{% endfor %}
-                    {% endif %}
-                {% endwith %}
+                {% include "_flash.html" %}
 
                 <form method="post" action="{{ url_for('school_setup') }}">
                     <label for="school-name">School name</label>
@@ -50,10 +38,4 @@
             <a href="{{ url_for('logout') }}" class="back-link">Sign Out</a>
         </section>
     </main>
-
-    <footer>
-        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
-        <p>Powered by ZAIEON Technologies</p>
-    </footer>
-</body>
-</html>
+{% endblock %}

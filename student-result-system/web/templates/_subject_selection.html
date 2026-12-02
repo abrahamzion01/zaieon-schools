@@ -1,0 +1,15 @@
+<script>
+    document.querySelectorAll('[data-subject-selection]').forEach((form) => {
+        form.querySelectorAll('.subject-score-row').forEach((row) => {
+            const choice = row.querySelector('input[type="checkbox"]');
+            const score = row.querySelector('input[type="number"]');
+            score.disabled = !choice.checked;
+            score.required = choice.checked;
+            choice.addEventListener('change', () => {
+                score.disabled = !choice.checked;
+                score.required = choice.checked;
+                if (!choice.checked) score.value = '';
+            });
+        });
+    });
+</script>

@@ -1,60 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Dashboard | ZAIEON Schools</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body class="dashboard-body">
-    <aside class="sidebar">
-        <a class="sidebar-brand" href="{{ url_for('dashboard') }}">
-            <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}" alt="ZAIEON Schools">
-            <div><h2>ZAIEON</h2><span>SCHOOLS</span></div>
-        </a>
+{% extends "dashboard_base.html" %}
 
-        <p class="nav-label">STUDENT MENU</p>
-        <nav class="sidebar-nav">
-            <a href="{{ url_for('dashboard') }}" class="nav-link active"><span>▦</span> Dashboard</a>
-            <a href="#results" class="nav-link"><span>▤</span> My Results</a>
-            <a href="#attendance" class="nav-link"><span>◷</span> Attendance</a>
-            <a href="{{ url_for('change_password') }}" class="nav-link"><span>⚙</span> Change Password</a>
-        </nav>
+{% block title %}Student Dashboard | ZAIEON Schools{% endblock %}
 
-        <div class="sidebar-bottom">
-            <a href="{{ url_for('logout') }}" class="logout-link">⇥ Sign Out</a>
-            <p>Powered by ZAIEON Technologies</p>
-        </div>
-    </aside>
+{% block nav_label %}STUDENT MENU{% endblock %}
+{% block nav_items %}{% set active_page = 'dashboard' %}{% include "_student_nav.html" %}{% endblock %}
 
-    <main class="dashboard-content">
-        <header class="dashboard-topbar">
-            <div>
-                <h1>Student Dashboard</h1>
-                <p>
-                    {% if profile %}
-                        {{ profile.school_name }}{% if current_enrollment %} · {{ current_enrollment.academic_year_name }}{% endif %}
-                    {% else %}
-                        Personal academic overview
-                    {% endif %}
-                </p>
-            </div>
-            <div class="admin-profile">
-                <div class="profile-avatar">{{ (profile.name if profile else session.get('username', 'S'))[:1]|upper }}</div>
-                <div>
-                    <strong>{{ profile.name if profile else (legacy_student.name if legacy_student else session.get('username', 'Student')) }}</strong>
-                    <span>{{ reg_no or 'Student' }}</span>
-                </div>
-            </div>
-        </header>
+{% block profile_avatar %}{{ (profile.name if profile else session.get('username', 'S'))[:1]|upper }}{% endblock %}
+{% block profile_role %}{{ reg_no or 'Student' }}{% endblock %}
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
+{% block page_title %}Student Dashboard{% endblock %}
+{% block page_subtitle %}{% if profile %}{{ profile.school_name }}{% if current_enrollment %} · {{ current_enrollment.academic_year_name }}{% endif %}{% else %}Personal academic overview{% endif %}{% endblock %}
+
+{% block dashboard_content %}
 
         <section class="dashboard-welcome">
             <div>
@@ -246,10 +203,4 @@
             {% endif %}
         </section>
 
-        <footer class="dashboard-footer">
-            <p>© 2026 ZAIEON Schools. All rights reserved.</p>
-            <p>Empowering Schools. Developing Futures.</p>
-        </footer>
-    </main>
-</body>
-</html>
+{% endblock %}
