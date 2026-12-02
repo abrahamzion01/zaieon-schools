@@ -467,6 +467,27 @@
             </section>
 
             <section class="management-panel">
+                <h2>Create a teacher account</h2>
+                <p>Add a login for a teacher who is not on the system yet. You can assign their classes just below after the account is created.</p>
+                {% if teacher_created %}
+                    <div class="flash-message flash-success">
+                        <strong>Teacher account created for {{ teacher_created.username }}.</strong>
+                        <p>Temporary password: <strong>{{ teacher_created.temporary_password }}</strong></p>
+                        <p>Share these credentials securely. The teacher must change the password on first login.</p>
+                    </div>
+                {% endif %}
+                <form class="management-form" method="post" action="{{ url_for('manage_teachers') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="create_teacher">
+                    <div class="form-field">
+                        <label for="teacher-username">Teacher username</label>
+                        <input id="teacher-username" name="teacher_username" type="text" minlength="2" maxlength="80" autocomplete="off" required>
+                    </div>
+                    <button class="management-submit" type="submit">Create Teacher Account</button>
+                </form>
+            </section>
+
+            <section class="management-panel">
                 <h2>Current teacher assignments</h2>
                 <div class="table-container">
                     <table>

@@ -272,7 +272,53 @@ def login():
 
         return redirect(url_for("dashboard"))
 
-    return render_template("login.html")
+    database.initialize_database()
+    return render_template(
+        "login.html",
+        show_admin_bootstrap=database.get_admin_count() == 0,
+    )
+
+
+@app.route("/setup-admin", methods=["GET", "POST"])
+def setup_admin():
+    """Create the first administrator account before any school exists."""
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    database.initialize_database()
+    if database.get_admin_count() > 0:
+        flash("An administrator account already exists. Sign in to continue.")
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(username) < 2:
+            flash("Choose a username for the administrator.")
+            return redirect(url_for("setup_admin"))
+        if len(password) < 8:
+            flash("Your password must contain at least 8 characters.")
+            return redirect(url_for("setup_admin"))
+        if password != confirm_password:
+            flash("The passwords do not match.")
+            return redirect(url_for("setup_admin"))
+        if not authentication.register_user(
+            username, password, "admin", must_change_password=False
+        ):
+            flash("Unable to create the administrator account. Username may already be taken.")
+            return redirect(url_for("setup_admin"))
+
+        user = authentication.login_user(username, password)
+        session.clear()
+        session["user_id"] = user["id"]
+        session["username"] = user["username"]
+        session["role"] = user["role"]
+        session["must_change_password"] = False
+        flash("Administrator account created. Set up your school below.", "success")
+        return redirect(url_for("dashboard"))
+
+    return render_template("setup_admin.html")
 
 
 @app.route("/change-password", methods=["GET", "POST"])
@@ -1058,6 +1104,7 @@ def manage_teachers():
         (year for year in previous_years if year["id"] == source_year_id), None
     )
 
+    teacher_created = None
     if request.method == "POST":
         if request.form.get("action") == "copy_assignments":
             try:
@@ -1096,36 +1143,53 @@ def manage_teachers():
                 "manage_teachers", source_year_id=source_year_id
             ))
 
-        try:
-            teacher_id = int(request.form.get("teacher_id", ""))
-            class_id = int(request.form.get("class_id", ""))
-        except ValueError:
-            teacher_id = None
-            class_id = None
-
-        teacher = next(
-            (record for record in teachers if record["id"] == teacher_id),
-            None
-        )
-        school_class = next(
-            (record for record in classes if record["id"] == class_id), None
-        )
-
-        if teacher is None or school_class is None:
-            flash("Choose a valid teacher and class.")
+        if request.form.get("action") == "create_teacher":
+            teacher_username = request.form.get("teacher_username", "").strip()
+            if len(teacher_username) < 2:
+                flash("Enter a username for the teacher.")
+                return redirect(url_for("manage_teachers"))
+            temporary_password = secrets.token_urlsafe(9)
+            if not authentication.register_user(
+                teacher_username, temporary_password, "teacher",
+                must_change_password=True,
+            ):
+                flash("Account creation failed. Check that the username is available.")
+                return redirect(url_for("manage_teachers"))
+            teacher_created = {
+                "username": teacher_username,
+                "temporary_password": temporary_password,
+            }
         else:
             try:
-                database.assign_teacher_to_school_class(
-                    school_id, teacher_id, class_id, school["academic_year_id"]
-                )
-            except sqlite3.IntegrityError:
-                flash("That teacher already has this class assigned for the current year.")
-            except ValueError as error:
-                flash(str(error))
-            else:
-                flash(f"{school_class['name']} assigned to {teacher['username']}.", "success")
+                teacher_id = int(request.form.get("teacher_id", ""))
+                class_id = int(request.form.get("class_id", ""))
+            except ValueError:
+                teacher_id = None
+                class_id = None
 
-        return redirect(url_for("manage_teachers"))
+            teacher = next(
+                (record for record in teachers if record["id"] == teacher_id),
+                None
+            )
+            school_class = next(
+                (record for record in classes if record["id"] == class_id), None
+            )
+
+            if teacher is None or school_class is None:
+                flash("Choose a valid teacher and class.")
+            else:
+                try:
+                    database.assign_teacher_to_school_class(
+                        school_id, teacher_id, class_id, school["academic_year_id"]
+                    )
+                except sqlite3.IntegrityError:
+                    flash("That teacher already has this class assigned for the current year.")
+                except ValueError as error:
+                    flash(str(error))
+                else:
+                    flash(f"{school_class['name']} assigned to {teacher['username']}.", "success")
+
+            return redirect(url_for("manage_teachers"))
 
     assignments = database.get_teacher_class_assignments(
         school_id, school["academic_year_id"]
@@ -1164,6 +1228,7 @@ def manage_teachers():
         source_year=source_year,
         source_year_id=source_year_id,
         source_assignments=source_assignments,
+        teacher_created=teacher_created,
     )
 
 

@@ -1281,3 +1281,54 @@ def test_post_with_valid_csrf_token_is_accepted(admin_client):
     finally:
         web_app.app.config["TESTING"] = True
     assert response.status_code == 302
+
+
+def test_first_admin_is_created_through_setup_admin(tmp_path, monkeypatch):
+    """A new installation can create its first administrator from the web app."""
+    monkeypatch.setattr(database, "DATABASE_DIR", tmp_path)
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "school.db")
+    monkeypatch.setattr(main, "DATABASE_FILE", str(tmp_path / "students.json"))
+    database.initialize_database()
+    web_app.app.config["TESTING"] = True
+
+    client = web_app.app.test_client()
+    bootstrap = client.get("/setup-admin")
+    assert bootstrap.status_code == 200
+
+    created = client.post("/setup-admin", data={
+        "username": "founder-admin",
+        "password": "FounderPassword123",
+        "confirm_password": "FounderPassword123",
+    }, follow_redirects=True)
+    assert created.status_code == 200
+    with client.session_transaction() as session:
+        assert session["role"] == "admin"
+        assert session["username"] == "founder-admin"
+
+    # Once an administrator exists, the bootstrap route is closed.
+    client.get("/logout")
+    blocked = client.get("/setup-admin")
+    assert blocked.status_code == 302
+    assert blocked.headers["Location"].endswith("/login")
+
+
+def test_admin_creates_teacher_account(admin_client):
+    """An administrator can create a teacher login from the teachers page."""
+    response = admin_client.post(
+        "/teachers",
+        data={"action": "create_teacher", "teacher_username": "new-teacher"},
+    )
+    assert response.status_code == 200
+    assert "new-teacher".encode() in response.data
+
+    connection = database.get_connection()
+    try:
+        account = connection.execute(
+            "SELECT role, must_change_password FROM users WHERE username = ?",
+            ("new-teacher",),
+        ).fetchone()
+    finally:
+        connection.close()
+    assert account is not None
+    assert account["role"] == "teacher"
+    assert account["must_change_password"] == 1

@@ -56,6 +56,12 @@
                 Back to Homepage
             </a>
 
+            {% if show_admin_bootstrap %}
+                <a href="{{ url_for('setup_admin') }}" class="back-link">
+                    First time here? Create the administrator account
+                </a>
+            {% endif %}
+
         </div>
     </main>
 {% endblock %}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Administrator | ZAIEON Schools</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}" alt="ZAIEON Schools Logo">
+        <h1>ZAIEON Schools</h1>
+    </header>
+
+    <main class="login-main">
+        <section class="login-card">
+            <h2>Create the administrator account</h2>
+            <p class="login-description">This is the first step before setting up your school. The administrator account signs in to configure the school, add teachers and register students.</p>
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}<div class="flash-message">{{ message }}</div>{% endfor %}
+                {% endif %}
+            {% endwith %}
+            <form method="post" action="{{ url_for('setup_admin') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <label for="admin-username">Username</label>
+                <input id="admin-username" name="username" type="text" minlength="2" maxlength="80" autocomplete="username" required>
+
+                <label for="admin-password">Password</label>
+                <input id="admin-password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required>
+
+                <label for="admin-confirm">Confirm password</label>
+                <input id="admin-confirm" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required>
+
+                <button type="submit">Create Administrator</button>
+            </form>
+            <a href="{{ url_for('login') }}" class="back-link">Back to Sign In</a>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
+        <p>Powered by ZAIEON Technologies</p>
+    </footer>
+</body>
+</html>

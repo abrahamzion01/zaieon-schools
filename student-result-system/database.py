@@ -686,6 +686,13 @@ def get_school_count():
         return connection.execute("SELECT COUNT(*) FROM schools").fetchone()[0]
 
 
+def get_admin_count():
+    with _connection_scope() as connection:
+        return connection.execute(
+            "SELECT COUNT(*) FROM users WHERE role = 'admin'"
+        ).fetchone()[0]
+
+
 def get_school_classes(school_id):
     with _connection_scope() as connection:
         return connection.execute("""

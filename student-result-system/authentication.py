@@ -29,7 +29,7 @@ def hash_password(password, salt):
     return password_hash.hex()
 
 
-def register_user(username, password, role, reg_no=None):
+def register_user(username, password, role, reg_no=None, must_change_password=None):
     username = username.strip()
     role = role.strip().lower()
 
@@ -46,6 +46,14 @@ def register_user(username, password, role, reg_no=None):
         if not reg_no or not reg_no.strip():
             return False
         reg_no = reg_no.strip()
+
+    # Student logins and staff accounts created by an administrator must
+    # change their initial password on first sign-in unless told otherwise.
+    force_password_change = (
+        must_change_password
+        if must_change_password is not None
+        else 1 if role == "student" else 0
+    )
 
     # Generate a random salt
     salt = secrets.token_hex(16)
@@ -73,7 +81,7 @@ def register_user(username, password, role, reg_no=None):
         password_hash,
         salt,
         role,
-        1 if role == "student" else 0
+        force_password_change
     ))
 
         user_id = cursor.lastrowid
