@@ -368,7 +368,7 @@ def _format_summary(summary):
     for username in summary["teachers"]:
         lines.append(f"{username} / {TEACHER_PASSWORD}")
     lines.append("\n--- Students (must change password on first login) ---")
-    for name, registration, username in summary["students"]:
+    for name, registration, username, class_id in summary["students"]:
         lines.append(f"{name} ({registration}) -> {username} / {STUDENT_PASSWORD}")
     lines.append("\nStart the app with:  python web/app.py")
     return "\n".join(lines)
