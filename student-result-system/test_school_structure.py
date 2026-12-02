@@ -2,6 +2,7 @@ import sqlite3
 
 import pytest
 
+import authentication
 import database
 
 
@@ -111,3 +112,48 @@ def test_enrollment_links_student_class_and_year_within_one_school(school_databa
 
     assert enrollment_id > 0
     assert student_a != student_b
+
+
+def test_teacher_listing_is_scoped_to_school_membership(school_database):
+    school_a = school_database.create_school("School A")
+    school_b = school_database.create_school("School B")
+    class_a = school_database.create_class(school_a, "Primary 1")
+    class_b = school_database.create_class(school_b, "Primary 1")
+    year_a = school_database.create_academic_year(
+        school_a, "2026/2027", "2026-09-01", "2027-07-31"
+    )
+    year_b = school_database.create_academic_year(
+        school_b, "2026/2027", "2026-09-01", "2027-07-31"
+    )
+
+    for username in ("teacher-a", "teacher-b", "teacher-new"):
+        assert authentication.register_user(
+            username, "TeacherPassword123", "teacher"
+        )
+
+    def teacher_id(username):
+        with school_database.get_connection() as connection:
+            return connection.execute(
+                "SELECT id FROM users WHERE username = ?", (username,)
+            ).fetchone()["id"]
+
+    member_a = teacher_id("teacher-a")
+    member_b = teacher_id("teacher-b")
+    unassigned = teacher_id("teacher-new")
+
+    school_database.assign_teacher_to_school_class(
+        school_a, member_a, class_a, year_a
+    )
+    school_database.assign_teacher_to_school_class(
+        school_b, member_b, class_b, year_b
+    )
+
+    listing_a = {row["id"] for row in school_database.get_teachers_for_school(school_a)}
+    listing_b = {row["id"] for row in school_database.get_teachers_for_school(school_b)}
+
+    # Each school sees its own member and unassigned accounts, but never the
+    # other school's teacher.
+    assert listing_a == {member_a, unassigned}
+    assert listing_b == {member_b, unassigned}
+    assert member_b not in listing_a
+    assert member_a not in listing_b

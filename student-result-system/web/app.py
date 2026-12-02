@@ -5,7 +5,6 @@ import hmac
 import os
 import re
 import sqlite3
-import warnings
 
 from flask import (
     Flask, render_template, request,
@@ -24,16 +23,43 @@ import curriculum
 import main
 import secrets
 
-app = Flask(__name__)
-_secret_key = os.environ.get("ZAIEON_SECRET_KEY") or os.environ.get("SECRET_KEY")
-if not _secret_key:
-    _secret_key = secrets.token_hex(32)
-    warnings.warn(
-        "No SECRET_KEY environment variable is set. Session cookies will be "
-        "re-signed on every restart, logging users out. Export a stable "
-        "SECRET_KEY (or ZAIEON_SECRET_KEY) in your environment."
+def _load_or_create_secret_key(key_file=None):
+    """Return a stable signing key from the environment or a local key file.
+
+    The environment variable `ZAIEON_SECRET_KEY` (or `SECRET_KEY`) takes
+    priority so deployments can rotate the key. Otherwise a random key is
+    generated once and persisted near the project so sessions survive web
+    app restarts instead of being invalidated (and CSRF tokens regenerated)
+    every run.
+    """
+    configured = (
+        os.environ.get("ZAIEON_SECRET_KEY")
+        or os.environ.get("SECRET_KEY")
     )
-app.secret_key = _secret_key
+    if configured:
+        return configured
+
+    if key_file is None:
+        key_file = PROJECT_ROOT / ".zaieon_secret_key"
+    try:
+        if key_file.exists():
+            stored = key_file.read_text().strip()
+            if stored:
+                return stored
+        generated = secrets.token_hex(32)
+        key_file.write_text(generated)
+        try:
+            os.chmod(key_file, 0o600)
+        except OSError:
+            pass
+        return generated
+    except OSError:
+        # Fall back to a per-process key if the key file cannot be used.
+        return secrets.token_hex(32)
+
+
+app = Flask(__name__)
+app.secret_key = _load_or_create_secret_key()
 main.load_students()
 
 STANDARD_CLASSES = [

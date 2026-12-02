@@ -1240,12 +1240,33 @@ def get_results_for_term(school_id, academic_year_id, term_id,
 
 
 def get_teachers_for_school(school_id):
+    """Return teachers who belong to this school or are not yet assigned.
+
+    Teachers who belong to another school are excluded so one school's
+    administrator cannot see or assign staff from another school. Newly
+    created teacher accounts (with no membership anywhere) are included so
+    an administrator can assign them their first class, which is what gives
+    them a school membership.
+    """
     with _connection_scope() as connection:
         return connection.execute("""
-            SELECT id, username FROM users
-            WHERE role = 'teacher'
-            ORDER BY username
-        """).fetchall()
+            SELECT users.id, users.username
+            FROM users
+            WHERE users.role = 'teacher'
+              AND (
+                EXISTS (
+                    SELECT 1 FROM school_memberships
+                    WHERE school_memberships.user_id = users.id
+                      AND school_memberships.school_id = ?
+                      AND school_memberships.role = 'teacher'
+                )
+                OR NOT EXISTS (
+                    SELECT 1 FROM school_memberships
+                    WHERE school_memberships.user_id = users.id
+                )
+              )
+            ORDER BY users.username
+        """, (school_id,)).fetchall()
 
 
 def assign_teacher_to_school_class(school_id, teacher_id, class_id,

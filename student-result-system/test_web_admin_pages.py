@@ -1332,3 +1332,13 @@ def test_admin_creates_teacher_account(admin_client):
     assert account is not None
     assert account["role"] == "teacher"
     assert account["must_change_password"] == 1
+
+
+def test_secret_key_is_stable_across_restarts(tmp_path):
+    """Without an env key, the signing key is generated once and persisted."""
+    key_file = tmp_path / "secret_key"
+    first = web_app._load_or_create_secret_key(key_file)
+    second = web_app._load_or_create_secret_key(key_file)
+    assert first == second
+    assert len(first) == 64
+    assert key_file.exists()
