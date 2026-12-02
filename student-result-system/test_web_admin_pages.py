@@ -1335,8 +1335,10 @@ def test_admin_creates_teacher_account(admin_client):
     assert account["must_change_password"] == 1
 
 
-def test_secret_key_is_stable_across_restarts(tmp_path):
+def test_secret_key_is_stable_across_restarts(tmp_path, monkeypatch):
     """Without an env key, the signing key is generated once and persisted."""
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.delenv("ZAIEON_SECRET_KEY", raising=False)
     key_file = tmp_path / "secret_key"
     first = web_app._load_or_create_secret_key(key_file)
     second = web_app._load_or_create_secret_key(key_file)
