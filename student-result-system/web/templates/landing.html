@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block body %}
+    <header>
+        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
+             alt="ZAIEON Schools Logo">
+        <h1>ZAIEON Schools</h1>
+        <p>{% block tagline %}Learn • Achieve • Excel.{% endblock %}</p>
+    </header>
+
+    {% block landing_content %}{% endblock %}
+
+    <footer>
+        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
+        <p>Powered by ZAIEON Technologies</p>
+    </footer>
+
+    {% include "_password_toggle.html" %}
+{% endblock %}

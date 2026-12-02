@@ -1,0 +1,14 @@
+<nav class="sidebar-nav">
+    <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if active_page == 'dashboard' else '' }}"><span>▦</span> Dashboard</a>
+    <a href="{{ url_for('register_student') }}" class="nav-link {{ 'active' if active_page == 'register' else '' }}"><span>♙</span> Students</a>
+    <a href="{{ url_for('import_legacy_students') }}" class="nav-link {{ 'active' if active_page == 'legacy_import' else '' }}"><span>⇧</span> Import Students</a>
+    <a href="{{ url_for('manage_results') }}" class="nav-link {{ 'active' if active_page == 'results' else '' }}"><span>▤</span> Academic Results</a>
+    <a href="{{ url_for('manage_subjects') }}" class="nav-link {{ 'active' if active_page == 'subjects' else '' }}"><span>▧</span> Subjects</a>
+    <a href="{{ url_for('manage_academic_years') }}" class="nav-link {{ 'active' if active_page == 'academic_years' else '' }}"><span>▦</span> Academic Years</a>
+    <a href="{{ url_for('manage_terms') }}" class="nav-link {{ 'active' if active_page == 'terms' else '' }}"><span>▦</span> Academic Terms</a>
+    <a href="{{ url_for('promote_students') }}" class="nav-link {{ 'active' if active_page == 'promote_students' else '' }}"><span>⇧</span> Promote Students</a>
+    <a href="{{ url_for('attendance_overview') }}" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}"><span>◷</span> Daily Attendance</a>
+    <a href="{{ url_for('attendance_report') }}" class="nav-link {{ 'active' if active_page == 'attendance_report' else '' }}"><span>▤</span> Attendance Report</a>
+    <a href="{{ url_for('manage_teachers') }}" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}"><span>♧</span> Teachers</a>
+    <a href="{{ url_for('change_password') }}" class="nav-link {{ 'active' if active_page == 'password' else '' }}"><span>⚙</span> Change Password</a>
+</nav>

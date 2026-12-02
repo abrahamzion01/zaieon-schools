@@ -1,64 +1,23 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance | ZAIEON Schools</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body class="dashboard-body">
-    <aside class="sidebar">
-        <a class="sidebar-brand" href="{{ url_for('dashboard') }}">
-            <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}" alt="">
-            <div><h2>ZAIEON</h2><span>SCHOOLS</span></div>
-        </a>
-        {% if is_teacher %}
-            <p class="nav-label">TEACHER MENU</p>
-            <nav class="sidebar-nav">
-                <a href="{{ url_for('dashboard') }}" class="nav-link"><span>▦</span> Dashboard</a>
-                <a href="{{ url_for('teacher_results') }}" class="nav-link"><span>▤</span> Enter Results</a>
-                <a href="{{ url_for('attendance_overview') }}" class="nav-link active"><span>◷</span> Daily Attendance</a>
-                <a href="{{ url_for('attendance_report') }}" class="nav-link"><span>▤</span> Attendance Report</a>
-            </nav>
-        {% else %}
-            <p class="nav-label">MAIN MENU</p>
-            <nav class="sidebar-nav">
-                <a href="{{ url_for('dashboard') }}" class="nav-link"><span>▦</span> Dashboard</a>
-                <a href="{{ url_for('register_student') }}" class="nav-link"><span>♙</span> Students</a>
-                <a href="{{ url_for('import_legacy_students') }}" class="nav-link"><span>⇧</span> Import Students</a>
-                <a href="{{ url_for('manage_results') }}" class="nav-link"><span>▤</span> Academic Results</a>
-                <a href="{{ url_for('manage_subjects') }}" class="nav-link"><span>▧</span> Subjects</a>
-                <a href="{{ url_for('manage_academic_years') }}" class="nav-link"><span>▦</span> Academic Years</a>
-                <a href="{{ url_for('manage_terms') }}" class="nav-link"><span>▦</span> Academic Terms</a>
-                <a href="{{ url_for('promote_students') }}" class="nav-link"><span>⇧</span> Promote Students</a>
-                <a href="{{ url_for('attendance_overview') }}" class="nav-link active"><span>◷</span> Daily Attendance</a>
-                <a href="{{ url_for('attendance_report') }}" class="nav-link"><span>▤</span> Attendance Report</a>
-                <a href="{{ url_for('manage_teachers') }}" class="nav-link"><span>♧</span> Teachers</a>
-            </nav>
-        {% endif %}
-        <div class="sidebar-bottom">
-            <a href="{{ url_for('logout') }}" class="logout-link">⇥ Sign Out</a>
-            <p>Powered by ZAIEON Technologies</p>
-        </div>
-    </aside>
+{% extends "dashboard_base.html" %}
 
-    <main class="dashboard-content">
-        <header class="dashboard-topbar">
-            <div>
-                <h1>Attendance</h1>
-                <p>{{ school.school_name }} · {{ school.academic_year_name }}</p>
-            </div>
-            <div class="admin-profile">
-                <div class="profile-avatar">{{ session.get('username', 'A' if not is_teacher else 'T')[:1]|upper }}</div>
-                <div><strong>{{ session.get('username', 'Administrator' if not is_teacher else 'Teacher') }}</strong><span>{{ 'Teacher' if is_teacher else 'Administrator' }}</span></div>
-            </div>
-        </header>
+{% block title %}Attendance | ZAIEON Schools{% endblock %}
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}<div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>{% endfor %}
-            {% endif %}
-        {% endwith %}
+{% block nav_label %}{{ 'TEACHER MENU' if is_teacher else 'MAIN MENU' }}{% endblock %}
+{% block nav_items %}
+    {% if is_teacher %}
+        {% set active_page = 'attendance' %}{% include "_teacher_nav.html" %}
+    {% else %}
+        {% set active_page = 'attendance' %}{% include "_admin_nav.html" %}
+    {% endif %}
+{% endblock %}
+
+{% block profile_avatar %}{{ session.get('username', 'A' if not is_teacher else 'T')[:1]|upper }}{% endblock %}
+{% block profile_role %}{{ 'Teacher' if is_teacher else 'Administrator' }}{% endblock %}
+
+{% block page_title %}Attendance{% endblock %}
+{% block page_subtitle %}{{ school.school_name }} · {{ school.academic_year_name }}{% endblock %}
+
+{% block dashboard_content %}
 
         <section class="management-panel">
             <h2>Choose a class and date</h2>
@@ -132,10 +91,4 @@
             </section>
         {% endif %}
 
-        <footer class="dashboard-footer">
-            <p>© 2026 ZAIEON Schools. All rights reserved.</p>
-            <p>Empowering Schools. Developing Futures.</p>
-        </footer>
-    </main>
-</body>
-</html>
+{% endblock %}

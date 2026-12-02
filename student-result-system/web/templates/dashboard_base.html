@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | ZAIEON Schools{% endblock %}
+
+{% block body_attrs %}class="dashboard-body"{% endblock %}
+
+{% block body %}
+    <aside class="sidebar">
+
+        <a class="sidebar-brand" href="{{ url_for('dashboard') }}">
+            <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
+                 alt="ZAIEON Schools">
+            <div>
+                <h2>ZAIEON</h2>
+                <span>SCHOOLS</span>
+            </div>
+        </a>
+
+        <p class="nav-label">{% block nav_label %}MAIN MENU{% endblock %}</p>
+
+        {% block nav_items %}{% endblock %}
+
+        <div class="sidebar-bottom">
+            <a href="{{ url_for('logout') }}" class="logout-link">
+                ⇥ Sign Out
+            </a>
+            <p>Powered by ZAIEON Technologies</p>
+        </div>
+
+    </aside>
+
+    <main class="dashboard-content">
+
+        <header class="dashboard-topbar">
+            <div>
+                <h1>{% block page_title %}{% endblock %}</h1>
+                <p>{% block page_subtitle %}{% endblock %}</p>
+            </div>
+            <div class="admin-profile">
+                <div class="profile-avatar">{% block profile_avatar %}A{% endblock %}</div>
+                <div>
+                    <strong>{{ session.get('username', 'Account') }}</strong>
+                    <span>{% block profile_role %}Administrator{% endblock %}</span>
+                </div>
+            </div>
+        </header>
+
+        {% include "_flash.html" %}
+
+        {% block dashboard_content %}{% endblock %}
+
+        <footer class="dashboard-footer">
+            <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
+            <p>Empowering Schools. Developing Futures.</p>
+        </footer>
+
+    </main>
+{% endblock %}

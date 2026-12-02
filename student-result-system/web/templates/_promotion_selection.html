@@ -1,0 +1,14 @@
+<script>
+    document.querySelectorAll('[data-student-promotion]').forEach((form) => {
+        form.querySelectorAll('.promotion-toggle').forEach((choice) => {
+            const destination = form.querySelector(
+                `[name="class_id_${choice.value}"]`
+            );
+            const syncRequired = () => {
+                destination.required = choice.checked;
+            };
+            syncRequired();
+            choice.addEventListener('change', syncRequired);
+        });
+    });
+</script>

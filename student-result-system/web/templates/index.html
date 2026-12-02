@@ -1,21 +1,8 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ZAIEON Schools | Empowering Schools. Developing Futures.</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
+{% extends "landing.html" %}
 
-    <header>
-        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
-             alt="ZAIEON Schools Logo">
+{% block title %}ZAIEON Schools | Empowering Schools. Developing Futures.{% endblock %}
 
-        <h1>ZAIEON Schools</h1>
-        <p>Learn • Achieve • Excel.</p>
-    </header>
-
+{% block landing_content %}
     <main>
         <h2>Empowering Schools. Developing Futures.</h2>
 
@@ -28,11 +15,4 @@
              Get Started
         </a>
     </main>
-
-    <footer>
-        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
-        <p>Powered by ZAIEON Technologies</p>
-    </footer>
-
-</body>
-</html>
+{% endblock %}

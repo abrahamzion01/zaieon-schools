@@ -1,23 +1,8 @@
+{% extends "landing.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In | ZAIEON Schools</title>
+{% block title %}Sign In | ZAIEON Schools{% endblock %}
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-</head>
-<body>
-
-    <header>
-        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
-             alt="ZAIEON Schools Logo">
-        <h1>ZAIEON Schools</h1>
-        <p>Learn • Achieve • Excel.</p>
-    </header>
-
+{% block landing_content %}
     <main class="login-main">
         <div class="login-card">
 
@@ -26,13 +11,7 @@
                 Sign in to access your school portal.
             </p>
 
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
+            {% include "_flash.html" %}
 
             <form method="POST" action="{{ url_for('login') }}">
 
@@ -60,8 +39,8 @@
 
                     <button
                         type="button"
-                        id="togglePassword"
                         class="toggle-password"
+                        data-target="password"
                         aria-label="Show password"
                     >
                         👁
@@ -78,28 +57,4 @@
 
         </div>
     </main>
-
-    <footer>
-        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
-        <p>Powered by ZAIEON Technologies</p>
-    </footer>
-
-    <script>
-        const passwordInput = document.getElementById("password");
-        const togglePassword = document.getElementById("togglePassword");
-
-        togglePassword.addEventListener("click", function () {
-            const isPassword = passwordInput.type === "password";
-
-            passwordInput.type = isPassword ? "text" : "password";
-            togglePassword.textContent = isPassword ? "🙈" : "👁";
-
-            togglePassword.setAttribute(
-                "aria-label",
-                isPassword ? "Hide password" : "Show password"
-            );
-        });
-    </script>
-
-</body>
-</html>
+{% endblock %}
