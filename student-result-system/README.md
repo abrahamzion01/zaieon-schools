@@ -92,6 +92,7 @@ student-result-system/
 ├── authentication.py        # Login, registration, password hashing
 ├── database.py              # SQLite schema and data-access layer
 ├── curriculum.py            # NERDC secondary subject offerings
+├── seed_demo.py             # Demo data seeder
 ├── students.json            # Legacy student records
 ├── test_authentication.py   # Authentication tests
 ├── test_school_structure.py # Schema and validation tests
@@ -140,6 +141,16 @@ On Windows, activate the environment with `.venv\Scripts\activate` instead.
 
 Then open http://127.0.0.1:5000 in your browser. The first administrator
 account registers and then sets up the school, academic year and classes.
+
+**Optional demo data:**
+
+```bash
+.venv/bin/python seed_demo.py          # refuses if a school already exists
+.venv/bin/python seed_demo.py --force  # resets the database, then seeds
+```
+
+This seeds a school with teachers, students, term results and attendance,
+and prints the generated login credentials.
 
 **Desktop application (Tkinter):**
 
