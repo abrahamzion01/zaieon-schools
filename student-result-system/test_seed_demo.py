@@ -34,6 +34,10 @@ def test_seed_creates_demo_school_and_data(demo_environment):
     assert len(summary["students"]) == 2
     assert len(summary["teachers"]) == 4
 
+    # The CLI summary printer must render without unpacking errors.
+    printed = seed_demo._format_summary(summary)
+    assert "ZAIEON Demo School" in printed
+
     with database.get_connection() as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM enrollments"
@@ -73,6 +77,10 @@ def test_seed_into_existing_school(demo_environment):
     assert summary["school_name"] == "Existing School"
     assert len(summary["students"]) == 2
     assert len(summary["teachers"]) == 4
+
+    # The CLI summary printer must also render for the existing-school path.
+    printed = seed_demo._format_summary(summary)
+    assert "Existing School" in printed
 
     with database.get_connection() as connection:
         assert connection.execute(
