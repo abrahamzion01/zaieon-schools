@@ -145,12 +145,15 @@ account registers and then sets up the school, academic year and classes.
 **Optional demo data:**
 
 ```bash
-.venv/bin/python seed_demo.py          # refuses if a school already exists
-.venv/bin/python seed_demo.py --force  # resets the database, then seeds
+.venv/bin/python seed_demo.py              # refuse-safe whole-school demo
+.venv/bin/python seed_demo.py --force      # reset the database, then seed
+.venv/bin/python seed_demo.py --into 1     # add demo data to the existing school with id 1
 ```
 
-This seeds a school with teachers, students, term results and attendance,
-and prints the generated login credentials.
+The whole-school demo creates a school with teachers, students, term
+results and attendance, and prints the generated login credentials.
+`--into <school_id>` adds the same demo content to a school that already
+exists (refusing if that school already has enrolled students).
 
 **Desktop application (Tkinter):**
 
