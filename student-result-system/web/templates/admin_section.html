@@ -49,6 +49,7 @@
                     </form>
                     {% if selected_student %}
                     <form class="management-form subject-selection-form" data-subject-selection method="post" action="{{ url_for('manage_results') }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="term_id" value="{{ selected_term_id }}">
                         <input type="hidden" name="reg_no" value="{{ selected_student.reg_no }}">
                         <p class="subject-selection-help">{{ subject_guidance }} Checked subjects need a score from 0 to 100.</p>
@@ -122,6 +123,7 @@
                             <p>The full subject list for this level is currently available. Check the subjects this school offers in this class, then save.</p>
                         {% endif %}
                         <form class="management-form subject-offerings-form" method="post" action="{{ url_for('manage_subjects') }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="class_id" value="{{ selected_class.id }}">
                             {% for group in subject_groups %}
                                 <div class="subject-group">
@@ -170,6 +172,7 @@
                     <h2>Students from {{ source_year.name }}</h2>
                     {% if source_students %}
                         <form class="management-form promotion-form" method="post" action="{{ url_for('promote_students') }}" data-student-promotion>
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="source_year_id" value="{{ source_year.id }}">
                             <div class="form-field promotion-date-field">
                                 <label for="promotion-enrollment-date">Enrollment date in {{ current_year.academic_year_name }}</label>
@@ -218,6 +221,7 @@
                 <h2>Add an academic year</h2>
                 <p>You can prepare a future year and its terms before making it current. Switching the current year changes the year used for registration and score entry. Student enrollments are not copied automatically, so enroll students for the new year before entering scores.</p>
                 <form class="management-form" method="post" action="{{ url_for('manage_academic_years') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <div class="form-field">
                         <label for="academic-year-name">Year name</label>
                         <input id="academic-year-name" name="name" type="text" placeholder="2027/2028" required>
@@ -253,6 +257,7 @@
                                         <a class="inline-action" href="{{ url_for('manage_terms', academic_year_id=year.id) }}">Manage terms</a>
                                         {% if not year.is_current %}
                                             <form class="inline-year-action" method="post" action="{{ url_for('manage_academic_years') }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                                 <input type="hidden" name="action" value="set-current">
                                                 <input type="hidden" name="academic_year_id" value="{{ year.id }}">
                                                 <button class="inline-action-button" type="submit">Make current</button>
@@ -284,6 +289,7 @@
                     <button class="management-submit" type="submit">View Terms</button>
                 </form>
                 <form class="management-form" method="post" action="{{ url_for('manage_terms') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="academic_year_id" value="{{ academic_year.academic_year_id }}">
                     <div class="form-field">
                         <label for="term-name">Term name</label>
@@ -338,6 +344,7 @@
                 {% else %}
                     {% set pending_import_count = legacy_students | rejectattr('status', 'equalto', 'enrolled') | list | length %}
                     <form method="post" action="{{ url_for('import_legacy_students') }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <div class="table-container">
                             <table class="legacy-import-table">
                                 <thead><tr><th>Student</th><th>Registration Number</th><th>Import status</th><th>Current class</th><th>Enrollment date</th></tr></thead>
@@ -396,6 +403,7 @@
                         <h2>Assignments from {{ source_year.name }}</h2>
                         {% if source_assignments %}
                             <form class="management-form assignment-copy-form" method="post" action="{{ url_for('manage_teachers') }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="action" value="copy_assignments">
                                 <input type="hidden" name="source_year_id" value="{{ source_year.id }}">
                                 <div class="table-container">
@@ -432,6 +440,7 @@
                 <h2>Assign a class</h2>
                 {% if teachers %}
                     <form class="management-form" method="post" action="{{ url_for('manage_teachers') }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <div class="form-field">
                             <label for="teacher-id">Teacher</label>
                             <select id="teacher-id" name="teacher_id" required>

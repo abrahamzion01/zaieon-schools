@@ -29,6 +29,7 @@
                 <form method="POST"
                       action="{{ url_for('register_student') }}">
 
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <label for="name">Student Full Name</label>
                     <input type="text" id="name" name="name"
                            placeholder="Enter student's full name" required>

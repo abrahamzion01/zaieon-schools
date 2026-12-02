@@ -57,6 +57,7 @@
                 </div>
                 {% if attendance_records %}
                     <form method="post" action="{{ url_for('attendance_overview') }}" class="attendance-register-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="class_id" value="{{ selected_class_id }}">
                         <input type="hidden" name="date" value="{{ attendance_date }}">
                         <p class="attendance-help">Choose Present, Absent, or Late for each student. Leaving a student as Not marked removes any mark saved for this date.</p>

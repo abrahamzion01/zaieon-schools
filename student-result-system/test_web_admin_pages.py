@@ -115,6 +115,7 @@ def test_first_admin_sets_up_school_and_academic_year(tmp_path, monkeypatch):
         connection.close()
 
     client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
     with client.session_transaction() as session:
         session["user_id"] = admin_id
         session["username"] = "first-admin"
@@ -1239,3 +1240,44 @@ def test_student_cannot_access_staff_only_pages(admin_client, route):
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")
+
+
+def test_post_without_csrf_token_is_rejected(admin_client):
+    """A state-changing POST without a matching token must be refused."""
+    web_app.app.config["TESTING"] = False
+    try:
+        response = admin_client.post(
+            "/terms",
+            data={
+                "academic_year_id": "",
+                "name": "First Term",
+                "sequence": "1",
+                "start_date": "2026-09-01",
+                "end_date": "2026-12-18",
+            },
+        )
+    finally:
+        web_app.app.config["TESTING"] = True
+    assert response.status_code == 403
+
+
+def test_post_with_valid_csrf_token_is_accepted(admin_client):
+    """A POST carrying the session's CSRF token is allowed through."""
+    with admin_client.session_transaction() as session:
+        session["_csrf_token"] = "verified-token-000"
+    web_app.app.config["TESTING"] = False
+    try:
+        response = admin_client.post(
+            "/terms",
+            data={
+                "_csrf_token": "verified-token-000",
+                "academic_year_id": "",
+                "name": "First Term",
+                "sequence": "1",
+                "start_date": "2026-09-01",
+                "end_date": "2026-12-18",
+            },
+        )
+    finally:
+        web_app.app.config["TESTING"] = True
+    assert response.status_code == 302

@@ -9,6 +9,7 @@
             <p class="login-description">Choose the school workspace you want to manage.</p>
             {% include "_flash.html" %}
             <form method="post" action="{{ url_for('select_school') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <label for="school-id">School</label>
                 <select id="school-id" name="school_id" required>
                     <option value="">Select a school</option>

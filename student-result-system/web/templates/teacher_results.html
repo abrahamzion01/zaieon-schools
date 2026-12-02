@@ -60,6 +60,7 @@
                     </form>
                     {% if selected_student %}
                         <form class="management-form subject-selection-form" data-subject-selection method="post" action="{{ url_for('teacher_results') }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="class_id" value="{{ selected_class_id }}">
                             <input type="hidden" name="term_id" value="{{ selected_term_id }}">
                             <input type="hidden" name="reg_no" value="{{ selected_student.reg_no }}">

@@ -1,6 +1,7 @@
 
 from datetime import date
 from functools import wraps
+import hmac
 import os
 import re
 import sqlite3
@@ -8,7 +9,7 @@ import warnings
 
 from flask import (
     Flask, render_template, request,
-    redirect, url_for, flash, session
+    redirect, url_for, flash, session, abort
 )
 
 import sys
@@ -41,6 +42,33 @@ STANDARD_CLASSES = [
     "JSS 1", "JSS 2", "JSS 3",
     "SS 1", "SS 2", "SS 3"
 ]
+
+
+def generate_csrf_token():
+    """Return the session's CSRF token, creating it for the first request."""
+    token = session.get("_csrf_token")
+    if token is None:
+        token = secrets.token_hex(32)
+        session["_csrf_token"] = token
+    return token
+
+
+@app.before_request
+def csrf_protect():
+    """Reject state-changing POST requests without a matching CSRF token."""
+    if app.config.get("TESTING"):
+        # Test clients drive sessions directly and do not receive the token.
+        return
+    if request.method == "POST":
+        submitted = request.form.get("_csrf_token", "")
+        expected = session.get("_csrf_token", "")
+        if not expected or not hmac.compare_digest(submitted, expected):
+            abort(403)
+
+
+@app.context_processor
+def inject_csrf_token():
+    return {"csrf_token": generate_csrf_token}
 
 
 def _scores_for_selected_subjects(allowed_subjects):
