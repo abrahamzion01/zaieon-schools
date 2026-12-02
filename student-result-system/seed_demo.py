@@ -58,10 +58,6 @@ ADMIN_PASSWORD = "Demoadmin123"
 TEACHER_PASSWORD = "Demoteacher123"
 STUDENT_PASSWORD = "Demostudent123"
 
-# Fallback subject set for primary classes (unlike JSS/SS, they are not
-# defined by the NERDC secondary curriculum helpers).
-PRIMARY_SUBJECTS = ["Mathematics", "English", "Science", "ICT"]
-
 
 def _user_id(username):
     connection = database.get_connection()
@@ -94,12 +90,12 @@ def _subjects_for_class(school_id, class_id, class_name):
     """Return a realistic, valid subject set for a class."""
     configured = database.get_school_class_subjects(school_id, class_id)
     if configured:
-        return configured[:4]
+        return configured
     groups, defaults = curriculum.subject_groups_for_class(
-        class_name, PRIMARY_SUBJECTS
+        class_name, curriculum.PRIMARY_SUBJECTS
     )
     catalog = defaults or curriculum.flatten_subject_groups(groups)
-    return (catalog or PRIMARY_SUBJECTS)[:4]
+    return catalog or curriculum.PRIMARY_SUBJECTS
 
 
 def _term_periods(start_date, end_date):

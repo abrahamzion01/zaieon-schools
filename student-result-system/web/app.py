@@ -162,7 +162,7 @@ def _scores_for_selected_subjects(allowed_subjects):
 def _subject_groups_for_school_class(school_id, class_id, class_name,
                                      previously_recorded=()):
     groups, defaults = curriculum.subject_groups_for_class(
-        class_name, main.SUBJECTS
+        class_name, curriculum.PRIMARY_SUBJECTS
     )
     catalog = curriculum.flatten_subject_groups(groups)
     if class_id is None:
@@ -739,7 +739,7 @@ def manage_subjects():
             flash("Choose an active class in this school.")
         else:
             groups, _ = curriculum.subject_groups_for_class(
-                selected_class["name"], main.SUBJECTS
+                selected_class["name"], curriculum.PRIMARY_SUBJECTS
             )
             allowed = set(curriculum.flatten_subject_groups(groups))
             selected_subjects = list(dict.fromkeys(
@@ -762,7 +762,7 @@ def manage_subjects():
     configured = False
     if selected_class:
         subject_groups, _ = curriculum.subject_groups_for_class(
-            selected_class["name"], main.SUBJECTS
+            selected_class["name"], curriculum.PRIMARY_SUBJECTS
         )
         saved_subjects = database.get_school_class_subjects(
             school_id, selected_class_id
