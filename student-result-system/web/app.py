@@ -65,6 +65,7 @@ app.secret_key = _load_or_create_secret_key()
 main.load_students()
 
 STANDARD_CLASSES = [
+    "Nursery 1", "Nursery 2", "Nursery 3",
     "Primary 1", "Primary 2", "Primary 3",
     "Primary 4", "Primary 5", "Primary 6",
     "JSS 1", "JSS 2", "JSS 3",
@@ -199,13 +200,17 @@ def _saved_subjects_for_student(school_id, academic_year_id, term_id,
 
 
 def _suggested_promotion_class_id(class_name, classes):
-    match = re.match(r"^(primary|jss|ss)\s*(\d+)(.*)$", class_name.strip(), re.I)
+    match = re.match(r"^(nursery|primary|jss|ss)\s*(\d+)(.*)$", class_name.strip(), re.I)
     if not match:
         return None
     level, grade_text, suffix = match.groups()
     level = level.casefold()
     grade = int(grade_text)
-    if level == "primary" and grade < 6:
+    if level == "nursery" and grade < 3:
+        next_level, next_grade = "Nursery", grade + 1
+    elif level == "nursery" and grade == 3:
+        next_level, next_grade = "Primary", 1
+    elif level == "primary" and grade < 6:
         next_level, next_grade = "Primary", grade + 1
     elif level == "primary" and grade == 6:
         next_level, next_grade = "JSS", 1

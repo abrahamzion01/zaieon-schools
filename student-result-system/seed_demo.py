@@ -31,6 +31,7 @@ import curriculum
 import database
 
 STANDARD_CLASSES = [
+    "Nursery 1", "Nursery 2", "Nursery 3",
     "Primary 1", "Primary 2", "Primary 3",
     "Primary 4", "Primary 5", "Primary 6",
     "JSS 1", "JSS 2", "JSS 3",
