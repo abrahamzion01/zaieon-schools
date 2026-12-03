@@ -655,6 +655,7 @@ def setup_initial_school(admin_id, name, code, year_name, start_date, end_date,
         for sort_order, class_name in enumerate(class_names):
             prefix = class_name.split(maxsplit=1)[0]
             level = {
+                "Nursery": "Nursery",
                 "Primary": "Primary",
                 "JSS": "Junior Secondary",
                 "SS": "Senior Secondary",

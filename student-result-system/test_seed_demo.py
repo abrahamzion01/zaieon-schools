@@ -30,7 +30,7 @@ def _create_school(name="Existing School"):
 def test_seed_creates_demo_school_and_data(demo_environment):
     summary = seed_demo.seed(students=["Ada Obi", "Boye Johnson"])
     assert summary["school_id"] > 0
-    assert summary["classes"] == 12
+    assert summary["classes"] == 15
     assert len(summary["students"]) == 2
     assert len(summary["teachers"]) == 4
 

@@ -139,10 +139,11 @@ def test_first_admin_sets_up_school_and_academic_year(tmp_path, monkeypatch):
     with client.session_transaction() as session:
         school_id = session["school_id"]
     classes = database.get_school_classes(school_id)
-    assert len(classes) == 12
-    assert classes[0]["level"] == "Primary"
-    assert classes[6]["level"] == "Junior Secondary"
-    assert classes[9]["level"] == "Senior Secondary"
+    assert len(classes) == 15
+    assert classes[0]["level"] == "Nursery"
+    assert classes[3]["level"] == "Primary"
+    assert classes[9]["level"] == "Junior Secondary"
+    assert classes[12]["level"] == "Senior Secondary"
     assert database.get_school_context(school_id)["academic_year_name"] == "2026/2027"
 
 
@@ -1243,6 +1244,29 @@ def test_student_cannot_access_staff_only_pages(admin_client, route):
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")
+
+
+def test_suggested_promotion_handles_nursery_through_ss(admin_client):
+    """Promotion suggestions chain Nursery → Primary → JSS → SS."""
+    from web import app as web_app
+
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    database.create_class(school_id, "Nursery 1")
+    database.create_class(school_id, "Nursery 2")
+    database.create_class(school_id, "Nursery 3")
+
+    classes = database.get_school_classes(school_id)
+    by_name = {row["name"]: row["id"] for row in classes}
+
+    def suggested(name):
+        return web_app._suggested_promotion_class_id(name, classes)
+
+    assert suggested("Nursery 2") == by_name["Nursery 3"]
+    assert suggested("Nursery 3") == by_name["Primary 1"]
+    assert suggested("Primary 6") == by_name["JSS 1"]
+    assert suggested("JSS 3") == by_name["SS 1"]
+    assert suggested("SS 3") is None
 
 
 def test_post_without_csrf_token_is_rejected(admin_client):
