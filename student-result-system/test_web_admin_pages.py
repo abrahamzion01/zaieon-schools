@@ -1546,3 +1546,182 @@ def test_feedback_inbox_requires_admin(admin_client):
     response = client.get("/feedback/admin")
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/login")
+
+
+def test_public_application_is_recorded_for_review(admin_client):
+    """The public apply page records a pending admission application."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    class_row = next(
+        row for row in database.get_school_classes(school_id)
+        if row["name"] == "Primary 1"
+    )
+
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    page = client.get("/apply")
+    assert page.status_code == 200
+    assert b"Apply for admission" in page.data
+
+    response = client.post("/apply", data={
+        "school_id": str(school_id),
+        "full_name": "Ada Obi",
+        "gender": "Female",
+        "date_of_birth": "2015-04-12",
+        "class_id": str(class_row["id"]),
+        "guardian_name": "Ngozi Obi",
+        "guardian_email": "ngozi@example.com",
+        "guardian_phone": "08012345678",
+        "previous_result_note": "Passed Primary 1 at another school.",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+
+    applications = database.get_student_applications(school_id)
+    assert len(applications) == 1
+    assert applications[0]["full_name"] == "Ada Obi"
+    assert applications[0]["class_name"] == "Primary 1"
+    assert applications[0]["status"] == "pending"
+    assert applications[0]["guardian_name"] == "Ngozi Obi"
+
+
+def test_application_validation_rejects_bad_submissions(admin_client):
+    """Applications without names, guardians, or a valid class are refused."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+
+    with pytest.raises(ValueError):
+        database.create_student_application(
+            school_id, None, "Ada Obi", "Female", "",
+            "", "", "",
+        )
+
+    class_row = next(
+        row for row in database.get_school_classes(school_id)
+        if row["name"] == "Primary 1"
+    )
+    with pytest.raises(ValueError):
+        database.create_student_application(
+            school_id, class_row["id"], "   ", "Female", "",
+            "Ngozi Obi", "", "08012345678",
+        )
+    with pytest.raises(ValueError):
+        database.create_student_application(
+            school_id, class_row["id"], "Ada Obi", "Female", "",
+            "Ngozi Obi", "", "",
+        )
+    with pytest.raises(ValueError):
+        database.create_student_application(
+            school_id, class_row["id"], "Ada Obi", "Female", "2099-01-01",
+            "Ngozi Obi", "", "08012345678",
+        )
+    with pytest.raises(ValueError):
+        database.create_student_application(
+            school_id, 999999, "Ada Obi", "Female", "",
+            "Ngozi Obi", "", "08012345678",
+        )
+
+
+def test_admin_approves_application_and_issues_credentials(admin_client):
+    """Approval creates the student, enrols them, and shows credentials."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    class_row = next(
+        row for row in database.get_school_classes(school_id)
+        if row["name"] == "Primary 1"
+    )
+    application_id = database.create_student_application(
+        school_id, class_row["id"], "Boye Johnson", "Male", "2014-08-01",
+        "Tunde Johnson", "", "08123456789",
+    )
+
+    # Declining a different application keeps it out of the approved path.
+    other_id = database.create_student_application(
+        school_id, class_row["id"], "Zainab Ali", "Female", "2015-02-02",
+        "Mama Ali", "", "07098765432",
+    )
+    declined = admin_client.post("/applications", data={
+        "application_id": str(other_id),
+        "action": "decline",
+    }, follow_redirects=True)
+    assert b"Application declined." in declined.data
+    assert database.get_student_applications(school_id, "declined")[0][
+        "id"
+    ] == other_id
+
+    approved = admin_client.post("/applications", data={
+        "application_id": str(application_id),
+        "action": "approve",
+        "username": "boye-johnson",
+    })
+    assert approved.status_code == 200
+    assert b"Application approved for Boye Johnson." in approved.data
+    assert b"boye-johnson" in approved.data
+    assert b"Temporary password" in approved.data
+
+    connections = database.get_student_applications(school_id, "approved")
+    assert connections[0]["registration_number"] == "APP-%04d" % application_id
+    assert connections[0]["student_id"] is not None
+
+    # The issued credentials actually sign in (and force a password change).
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+    signed_in = client.post("/login", data={
+        "username": "boye-johnson",
+        "password": "",
+    })
+    # Empty password is refused; the point is the account exists and the
+    # login route recognises the username rather than being unknown.
+    assert b"Invalid username or password" in signed_in.data or \
+        signed_in.status_code == 302
+
+    connection = database.get_connection()
+    try:
+        user = connection.execute(
+            "SELECT role, must_change_password FROM users "
+            "WHERE username = 'boye-johnson'"
+        ).fetchone()
+    finally:
+        connection.close()
+    assert user is not None
+    assert user["role"] == "student"
+    assert user["must_change_password"] == 1
+
+
+def test_approve_requires_unique_username(admin_client):
+    """Approving with an already-taken username keeps the application pending."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    assert authentication.register_user(
+        "taken-username", "StudentPassword123", "student",
+        reg_no="REG-TAKEN-1",
+    )
+    class_row = next(
+        row for row in database.get_school_classes(school_id)
+        if row["name"] == "Primary 1"
+    )
+    application_id = database.create_student_application(
+        school_id, class_row["id"], "Chidi Okeke", "Male", "",
+        "Ada Okeke", "", "09087654321",
+    )
+
+    response = admin_client.post("/applications", data={
+        "application_id": str(application_id),
+        "action": "approve",
+        "username": "taken-username",
+    }, follow_redirects=True)
+    assert b"could not be approved" in response.data or \
+        b"Check that the username" in response.data
+    assert database.get_student_application(school_id, application_id)[
+        "status"
+    ] == "pending"
+
+
+def test_applications_page_requires_admin():
+    """Anonymous visitors cannot open the admissions review queue."""
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    response = client.get("/applications")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")

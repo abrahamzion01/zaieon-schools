@@ -325,6 +325,37 @@ def initialize_database():
         )
     """)
 
+    # Admission applications submitted from the public apply page. Credentials
+    # are only issued when an administrator approves the application.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_applications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER NOT NULL,
+            academic_year_id INTEGER NOT NULL,
+            class_id INTEGER NOT NULL,
+            full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
+            gender TEXT CHECK (gender IN ('Male', 'Female')),
+            date_of_birth TEXT,
+            guardian_name TEXT NOT NULL CHECK (length(trim(guardian_name)) > 0),
+            guardian_email TEXT,
+            guardian_phone TEXT NOT NULL CHECK (length(trim(guardian_phone)) > 0),
+            previous_result_note TEXT,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'declined')),
+            registration_number TEXT,
+            student_id INTEGER,
+            reviewed_by INTEGER,
+            reviewed_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+            FOREIGN KEY (academic_year_id)
+                REFERENCES academic_years(id) ON DELETE CASCADE,
+            FOREIGN KEY (class_id) REFERENCES school_classes(id) ON DELETE RESTRICT,
+            FOREIGN KEY (reviewed_by) REFERENCES users(id),
+            FOREIGN KEY (student_id) REFERENCES students(id)
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -765,6 +796,13 @@ def search_students(school_id, query):
 def get_school_count():
     with _connection_scope() as connection:
         return connection.execute("SELECT COUNT(*) FROM schools").fetchone()[0]
+
+
+def get_schools():
+    with _connection_scope() as connection:
+        return connection.execute(
+            "SELECT id, name FROM schools ORDER BY name"
+        ).fetchall()
 
 
 def get_admin_count():
@@ -1796,6 +1834,144 @@ def delete_feedback(feedback_id):
             "DELETE FROM feedback_messages WHERE id = ?", (feedback_id,)
         )
         return cursor.rowcount == 1
+
+
+def create_student_application(school_id, class_id, full_name, gender,
+                               date_of_birth, guardian_name, guardian_email,
+                               guardian_phone, previous_result_note=None):
+    """Record a public admission application for the school's current year."""
+    full_name = (full_name or "").strip()
+    guardian_name = (guardian_name or "").strip()
+    guardian_phone = (guardian_phone or "").strip()[:40]
+    guardian_email = (guardian_email or "").strip()[:254] or None
+    previous_result_note = (previous_result_note or "").strip()[:2000] or None
+    gender = (gender or "").strip()
+    if gender not in ("Male", "Female"):
+        gender = None
+    if not full_name or not any(character.isalpha() for character in full_name):
+        raise ValueError("Enter the applicant's full name.")
+    if not guardian_name:
+        raise ValueError("Enter the parent or guardian's full name.")
+    if not guardian_phone:
+        raise ValueError("Enter a parent or guardian phone number.")
+    if date_of_birth:
+        birth_date = _validated_date(date_of_birth, "Date of birth")
+        if birth_date >= date.today():
+            raise ValueError("Date of birth must be before today.")
+
+    with _connection_scope() as connection:
+        school_class = connection.execute("""
+            SELECT id, school_id FROM school_classes
+            WHERE id = ? AND school_id = ? AND is_active = 1
+        """, (class_id, school_id)).fetchone()
+        if school_class is None:
+            raise ValueError("Choose an active class offered by the school.")
+        year = connection.execute("""
+            SELECT id FROM academic_years
+            WHERE school_id = ? AND is_current = 1
+        """, (school_id,)).fetchone()
+        if year is None:
+            raise ValueError("The school has not opened admissions for a current academic year.")
+        cursor = connection.execute("""
+            INSERT INTO student_applications (
+                school_id, academic_year_id, class_id, full_name, gender,
+                date_of_birth, guardian_name, guardian_email, guardian_phone,
+                previous_result_note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (school_id, year["id"], school_class["id"], full_name, gender,
+              _validated_date(date_of_birth, "Date of birth").isoformat()
+              if date_of_birth else None,
+              guardian_name, guardian_email, guardian_phone,
+              previous_result_note))
+        return cursor.lastrowid
+
+
+def get_student_applications(school_id, status=None):
+    """Return admission applications for a school, newest first."""
+    with _connection_scope() as connection:
+        if status:
+            return connection.execute("""
+                SELECT student_applications.id,
+                       student_applications.full_name,
+                       student_applications.gender,
+                       student_applications.date_of_birth,
+                       student_applications.guardian_name,
+                       student_applications.guardian_email,
+                       student_applications.guardian_phone,
+                       student_applications.previous_result_note,
+                       student_applications.status,
+                       student_applications.registration_number,
+                       student_applications.created_at,
+                       school_classes.name AS class_name,
+                       academic_years.name AS academic_year_name,
+                       students.id AS student_id
+                FROM student_applications
+                JOIN school_classes
+                  ON school_classes.id = student_applications.class_id
+                JOIN academic_years
+                  ON academic_years.id = student_applications.academic_year_id
+                LEFT JOIN students
+                  ON students.id = student_applications.student_id
+                WHERE student_applications.school_id = ?
+                  AND student_applications.status = ?
+                ORDER BY student_applications.id DESC
+            """, (school_id, status)).fetchall()
+        return connection.execute("""
+            SELECT student_applications.id,
+                   student_applications.full_name,
+                   student_applications.gender,
+                   student_applications.date_of_birth,
+                   student_applications.guardian_name,
+                   student_applications.guardian_email,
+                   student_applications.guardian_phone,
+                   student_applications.previous_result_note,
+                   student_applications.status,
+                   student_applications.registration_number,
+                   student_applications.created_at,
+                   school_classes.name AS class_name,
+                   academic_years.name AS academic_year_name,
+                   students.id AS student_id
+            FROM student_applications
+            JOIN school_classes
+              ON school_classes.id = student_applications.class_id
+            JOIN academic_years
+              ON academic_years.id = student_applications.academic_year_id
+            LEFT JOIN students
+              ON students.id = student_applications.student_id
+            WHERE student_applications.school_id = ?
+            ORDER BY student_applications.id DESC
+        """, (school_id,)).fetchall()
+
+
+def get_student_application(school_id, application_id):
+    """Return one admission application scoped to a school, or None."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT id, school_id, academic_year_id, class_id, full_name,
+                   gender, date_of_birth, guardian_name, guardian_email,
+                   guardian_phone, previous_result_note, status,
+                   registration_number, student_id, reviewed_by
+            FROM student_applications
+            WHERE school_id = ? AND id = ?
+        """, (school_id, application_id)).fetchone()
+
+
+def mark_application_declined(school_id, application_id, reviewer_id):
+    """Decline a pending admission application."""
+    with _connection_scope() as connection:
+        application = connection.execute("""
+            SELECT id FROM student_applications
+            WHERE school_id = ? AND id = ? AND status = 'pending'
+        """, (school_id, application_id)).fetchone()
+        if application is None:
+            raise ValueError("The application could not be found or was already reviewed.")
+        connection.execute("""
+            UPDATE student_applications
+            SET status = 'declined',
+                reviewed_by = ?,
+                reviewed_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (reviewer_id, application_id))
 
 
 if __name__ == "__main__":

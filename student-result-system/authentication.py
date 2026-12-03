@@ -177,6 +177,131 @@ def register_student_with_enrollment(username, password, registration_number,
         connection.close()
 
 
+def _get_application(school_id, application_id):
+    """Fetch one admission application scoped to a school, or None."""
+    connection = get_connection()
+    try:
+        return connection.execute("""
+            SELECT id, school_id, academic_year_id, class_id, full_name,
+                   gender, date_of_birth, guardian_name, guardian_email,
+                   guardian_phone, previous_result_note, status,
+                   registration_number, student_id, reviewed_by
+            FROM student_applications
+            WHERE school_id = ? AND id = ?
+        """, (school_id, application_id)).fetchone()
+    finally:
+        connection.close()
+
+
+def approve_student_application(school_id, application_id, username,
+                                temporary_password, reviewer_id,
+                                registration_number=None):
+    """Approve an admission application and create the student from it.
+
+    The application is reserved as 'approved' first so a retry cannot
+    create duplicate students; if account creation fails the application
+    is returned to 'pending'.
+    """
+    application = _get_application(school_id, application_id)
+    if application is None:
+        raise ValueError("The application could not be found.")
+    if application["status"] != "pending":
+        raise ValueError("This application has already been reviewed.")
+
+    username = (username or "").strip()
+    if len(username) < 2:
+        raise ValueError("Choose a username for the student account.")
+    if registration_number is None:
+        registration_number = "APP-%04d" % application_id
+    registration_number = (registration_number or "").strip()
+
+    connection = get_connection()
+    try:
+        reserved = connection.execute("""
+            UPDATE student_applications
+            SET status = 'approved',
+                reviewed_by = ?,
+                reviewed_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND school_id = ? AND status = 'pending'
+        """, (reviewer_id, application_id, school_id))
+        connection.commit()
+        if reserved.rowcount != 1:
+            raise ValueError("This application has already been reviewed.")
+    finally:
+        connection.close()
+
+    try:
+        user_id = register_student_with_enrollment(
+            username, temporary_password, registration_number,
+            application["full_name"], school_id, application["class_id"],
+            application["academic_year_id"],
+            _enrollment_date_for_year(application["academic_year_id"]),
+        )
+    except Exception:
+        _reset_application_to_pending(application_id)
+        raise
+    if user_id is None:
+        _reset_application_to_pending(application_id)
+        raise ValueError(
+            "Could not create the student account. Check that the username "
+            "and registration number are available."
+        )
+
+    connection = get_connection()
+    try:
+        student = connection.execute(
+            "SELECT id FROM students WHERE school_id = ? AND user_id = ?",
+            (school_id, user_id),
+        ).fetchone()
+        connection.execute("""
+            UPDATE student_applications
+            SET registration_number = ?, student_id = ?
+            WHERE id = ?
+        """, (registration_number, student["id"] if student else None,
+              application_id))
+        connection.commit()
+        student_id = student["id"] if student else None
+    finally:
+        connection.close()
+
+    return {
+        "user_id": user_id,
+        "student_id": student_id,
+        "registration_number": registration_number,
+    }
+
+
+def _enrollment_date_for_year(academic_year_id):
+    """Return today clamped into the academic year's date range."""
+    connection = get_connection()
+    try:
+        year = connection.execute(
+            "SELECT start_date, end_date FROM academic_years WHERE id = ?",
+            (academic_year_id,),
+        ).fetchone()
+    finally:
+        connection.close()
+    if year is None:
+        return date.today().isoformat()
+    today = date.today()
+    start = date.fromisoformat(year["start_date"])
+    end = date.fromisoformat(year["end_date"])
+    return min(max(today, start), end).isoformat()
+
+
+def _reset_application_to_pending(application_id):
+    connection = get_connection()
+    try:
+        connection.execute("""
+            UPDATE student_applications
+            SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL
+            WHERE id = ?
+        """, (application_id,))
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def login_user(username, password):
     username = username.strip()
 

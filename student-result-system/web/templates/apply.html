@@ -1,0 +1,90 @@
+{% extends "landing.html" %}
+
+{% block title %}Apply for Admission | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="login-main">
+        <div class="login-card">
+            <h2>Apply for admission</h2>
+            <p class="login-description">
+                Complete the student application below. The school office
+                reviews every application and issues login credentials once
+                it is approved.
+            </p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('apply_for_admission') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+                {% if schools|length > 1 %}
+                    <label for="apply-school">School</label>
+                    <select id="apply-school" name="school_id" required
+                            onchange="window.location = '{{ url_for('apply_for_admission') }}?school_id=' + this.value;">
+                        <option value="">Select a school</option>
+                        {% for school in schools %}
+                            <option value="{{ school.id }}" {{ 'selected' if school_id == school.id else '' }}>{{ school.name }}</option>
+                        {% endfor %}
+                    </select>
+                {% elif school_id %}
+                    <input type="hidden" name="school_id" value="{{ school_id }}">
+                {% endif %}
+
+                <label for="apply-name">Applicant's full name</label>
+                <input type="text" id="apply-name" name="full_name" maxlength="120" required>
+
+                <label for="apply-gender">Gender</label>
+                <select id="apply-gender" name="gender">
+                    <option value="">Prefer not to say</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                </select>
+
+                <label for="apply-dob">Date of birth</label>
+                <input type="date" id="apply-dob" name="date_of_birth" required>
+
+                <label for="apply-class">Intended class</label>
+                <select id="apply-class" name="class_id" required>
+                    <option value="">Select a class</option>
+                    {% for school_class in classes %}
+                        <option value="{{ school_class.id }}">{{ school_class.name }}</option>
+                    {% endfor %}
+                </select>
+
+                <h3>Parent / Guardian information</h3>
+
+                <label for="apply-guardian-name">Parent or guardian's full name</label>
+                <input type="text" id="apply-guardian-name" name="guardian_name" maxlength="120" required>
+
+                <label for="apply-guardian-email">Guardian email (optional)</label>
+                <input type="email" id="apply-guardian-email" name="guardian_email" maxlength="254"
+                       placeholder="Approval updates can be sent here">
+
+                <label for="apply-guardian-phone">Guardian phone number</label>
+                <input type="tel" id="apply-guardian-phone" name="guardian_phone" maxlength="40"
+                       placeholder="e.g. 08012345678" required>
+
+                <label for="apply-previous-result">Previous academic result (optional)</label>
+                <textarea id="apply-previous-result" name="previous_result_note" rows="3" maxlength="2000"
+                          placeholder="Summarise the most recent term result, or note that it is unavailable."></textarea>
+
+                <p class="login-description">
+                    No password is needed to apply. Login credentials are
+                    issued following the office review.
+                </p>
+
+                <button type="submit">Submit Application</button>
+            </form>
+
+            <a href="{{ url_for('home') }}" class="back-link">
+                Back to Homepage
+            </a>
+        </div>
+    </main>
+{% endblock %}

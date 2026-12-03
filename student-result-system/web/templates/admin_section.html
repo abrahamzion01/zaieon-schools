@@ -594,6 +594,67 @@
                     </table>
                 </div>
             </section>
+
+        {% elif page == 'applications' %}
+            <section class="management-panel">
+                <h2>Admission applications</h2>
+                <p>Public applications awaiting office review. Approving an application creates the student, enrols them in the intended class, and issues login credentials.</p>
+                {% if approved_application %}
+                    <div class="flash-message flash-success">
+                        <strong>Application approved for {{ approved_application.full_name }}.</strong>
+                        <p>Registration number: <strong>{{ approved_application.registration_number }}</strong></p>
+                        <p>Username: <strong>{{ approved_application.username }}</strong></p>
+                        <p>Temporary password: <strong>{{ approved_application.temporary_password }}</strong></p>
+                        <p>Share these credentials securely. The student must change the password on first login.</p>
+                    </div>
+                {% endif %}
+                <nav class="feedback-filter">
+                    {% for status, label in [('pending', 'Pending'), ('approved', 'Approved'), ('declined', 'Declined'), ('all', 'All')] %}
+                        <a class="inline-action {{ 'active' if status_filter == status else '' }}"
+                           href="{{ url_for('manage_applications', status=status) }}">{{ label }}</a>
+                    {% endfor %}
+                </nav>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Applicant</th><th>Intended class</th><th>Guardian</th><th>Previous result</th><th>Status</th><th>Review</th></tr></thead>
+                        <tbody>
+                            {% for application in applications %}
+                                <tr>
+                                    <td>{{ application.full_name }}{% if application.gender %}<br><small>{{ application.gender }}{% if application.date_of_birth %} · {{ application.date_of_birth }}{% endif %}</small>{% endif %}</td>
+                                    <td>{{ application.class_name }}<br><small>{{ application.academic_year_name }}</small></td>
+                                    <td>{{ application.guardian_name }}<br><small>{{ application.guardian_phone }}{% if application.guardian_email %} · {{ application.guardian_email }}{% endif %}</small></td>
+                                    <td>{{ application.previous_result_note or '—' }}</td>
+                                    <td>{{ application.status }}{% if application.registration_number %}<br><small>{{ application.registration_number }}</small>{% endif %}</td>
+                                    <td>
+                                        {% if application.status == 'pending' %}
+                                            <form class="management-form" method="post" action="{{ url_for('manage_applications') }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="application_id" value="{{ application.id }}">
+                                                <input type="hidden" name="action" value="approve">
+                                                <div class="form-field">
+                                                    <label for="approve-username-{{ application.id }}">Student username</label>
+                                                    <input id="approve-username-{{ application.id }}" name="username" type="text" minlength="2" maxlength="80" autocomplete="off" required>
+                                                </div>
+                                                <button class="management-submit" type="submit">Approve &amp; Create Account</button>
+                                            </form>
+                                            <form class="inline-year-action" method="post" action="{{ url_for('manage_applications') }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="application_id" value="{{ application.id }}">
+                                                <input type="hidden" name="action" value="decline">
+                                                <button class="inline-action-button" type="submit">Decline</button>
+                                            </form>
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="6" class="empty-state">No applications in this view yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         {% endif %}
 
 {% endblock %}

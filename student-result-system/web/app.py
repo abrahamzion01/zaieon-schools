@@ -347,6 +347,138 @@ def feedback():
     return render_template("feedback.html")
 
 
+@app.route("/apply", methods=["GET", "POST"])
+def apply_for_admission():
+    """Public admission application; credentials follow admin approval."""
+    database.initialize_database()
+    schools = database.get_schools()
+    if not schools:
+        flash("Admissions are not open yet. Please contact the school office.")
+        return redirect(url_for("home"))
+
+    requested_school_id = (
+        request.form.get("school_id", "")
+        if request.method == "POST"
+        else request.args.get("school_id", "")
+    )
+    try:
+        school_id = int(requested_school_id)
+    except (TypeError, ValueError):
+        school_id = None
+    if school_id not in {row["id"] for row in schools}:
+        school_id = schools[0]["id"] if len(schools) == 1 else None
+
+    classes = database.get_school_classes(school_id) if school_id else []
+
+    if request.method == "POST":
+        if school_id is None:
+            flash("Choose the school you are applying to.")
+            return redirect(url_for("apply_for_admission"))
+        try:
+            class_id = int(request.form.get("class_id", ""))
+        except (TypeError, ValueError):
+            class_id = None
+        try:
+            database.create_student_application(
+                school_id,
+                class_id,
+                request.form.get("full_name", ""),
+                request.form.get("gender", ""),
+                request.form.get("date_of_birth", ""),
+                request.form.get("guardian_name", ""),
+                request.form.get("guardian_email", ""),
+                request.form.get("guardian_phone", ""),
+                request.form.get("previous_result_note", ""),
+            )
+        except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+            flash(str(error) or "The application could not be submitted.")
+            return redirect(url_for(
+                "apply_for_admission", school_id=school_id
+            ))
+        flash(
+            "Application received. The school office will review it and "
+            "issue login credentials once it is approved.", "success",
+        )
+        return redirect(url_for("home"))
+
+    return render_template(
+        "apply.html",
+        schools=schools,
+        school_id=school_id,
+        classes=classes,
+    )
+
+
+@app.route("/applications", methods=["GET", "POST"])
+@admin_required
+def manage_applications():
+    """Administrators review, approve, or decline admission applications."""
+    school_id = session["school_id"]
+    approved_application = None
+
+    if request.method == "POST":
+        try:
+            application_id = int(request.form.get("application_id", ""))
+        except ValueError:
+            application_id = None
+        action = request.form.get("action", "")
+
+        if application_id is None:
+            flash("Choose an application to review.")
+        else:
+            application = database.get_student_application(
+                school_id, application_id
+            )
+            if action == "decline":
+                try:
+                    database.mark_application_declined(
+                        school_id, application_id, session["user_id"]
+                    )
+                except (ValueError, sqlite3.IntegrityError) as error:
+                    flash(str(error))
+                else:
+                    flash("Application declined.")
+            elif action == "approve":
+                username = request.form.get("username", "").strip()
+                temporary_password = secrets.token_urlsafe(9)
+                try:
+                    outcome = authentication.approve_student_application(
+                        school_id, application_id, username,
+                        temporary_password, session["user_id"],
+                    )
+                except (ValueError, sqlite3.IntegrityError) as error:
+                    flash(str(error) or "The application could not be approved.")
+                else:
+                    approved_application = {
+                        "full_name": application["full_name"],
+                        "username": username,
+                        "temporary_password": temporary_password,
+                        "registration_number": outcome["registration_number"],
+                    }
+            else:
+                flash("Choose a valid review action.")
+
+        if approved_application is None:
+            return redirect(url_for("manage_applications"))
+        # Fall through so the page renders with the issued credentials.
+
+    status_filter = request.args.get("status", "pending")
+    if status_filter not in {"all", "pending", "approved", "declined"}:
+        status_filter = "pending"
+    applications = database.get_student_applications(
+        school_id, None if status_filter == "all" else status_filter
+    )
+    return render_template(
+        "admin_section.html",
+        page="applications",
+        page_title="Admissions",
+        page_description="Review applications and issue student credentials on approval.",
+        applications=applications,
+        status_filter=status_filter,
+        approved_application=approved_application,
+    )
+
+
 @app.route("/feedback/admin", methods=["GET", "POST"])
 @admin_required
 def feedback_inbox():
