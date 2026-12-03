@@ -1,0 +1,68 @@
+{% extends "landing.html" %}
+
+{% block title %}Feedback | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="login-main">
+        <div class="login-card">
+            <h2>Share your feedback</h2>
+            <p class="login-description">
+                Help us improve the ZAIEON Schools experience. You may submit
+                anonymously; only the school administration can review your
+                feedback.
+            </p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('feedback') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+                <label for="feedback-name">Your name (optional)</label>
+                <input type="text" id="feedback-name" name="name" maxlength="120"
+                       placeholder="Leave blank to stay anonymous">
+
+                <label for="feedback-email">Email (optional)</label>
+                <input type="email" id="feedback-email" name="email" maxlength="254"
+                       placeholder="Only used to follow up with you">
+
+                <label for="feedback-type">Feedback type</label>
+                <select id="feedback-type" name="feedback_type" required>
+                    <option value="Suggestion">Suggestion</option>
+                    <option value="Complaint">Complaint</option>
+                    <option value="Website Issue">Website Issue</option>
+                    <option value="School Service">School Service</option>
+                    <option value="Compliment">Compliment</option>
+                    <option value="General Feedback">General Feedback</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <label for="feedback-rating">Rating (optional)</label>
+                <select id="feedback-rating" name="rating">
+                    <option value="">No rating</option>
+                    <option value="1">1 — Poor</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5 — Excellent</option>
+                </select>
+
+                <label for="feedback-message">Your feedback</label>
+                <textarea id="feedback-message" name="message" rows="5"
+                          minlength="5" maxlength="4000" required
+                          placeholder="Share a suggestion, a concern or a compliment."></textarea>
+
+                <button type="submit">Give Feedback</button>
+            </form>
+
+            <a href="{{ url_for('home') }}" class="back-link">
+                Back to Homepage
+            </a>
+        </div>
+    </main>
+{% endblock %}

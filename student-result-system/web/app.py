@@ -324,6 +324,70 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/feedback", methods=["GET", "POST"])
+def feedback():
+    """Public community feedback; only administrators review submissions."""
+    if request.method == "POST":
+        try:
+            database.save_feedback(
+                request.form.get("name", ""),
+                request.form.get("email", ""),
+                request.form.get("feedback_type", ""),
+                request.form.get("rating", ""),
+                request.form.get("message", ""),
+            )
+        except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+            flash(str(error) or "Your feedback could not be submitted.")
+            return redirect(url_for("feedback"))
+        flash(
+            "Thank you for your feedback. The school administration will "
+            "review it.", "success",
+        )
+        return redirect(url_for("feedback"))
+    return render_template("feedback.html")
+
+
+@app.route("/feedback/admin", methods=["GET", "POST"])
+@admin_required
+def feedback_inbox():
+    """Administrators review, archive, or delete community feedback."""
+    if request.method == "POST":
+        try:
+            feedback_id = int(request.form.get("feedback_id", ""))
+        except ValueError:
+            feedback_id = None
+        action = request.form.get("action", "")
+        if feedback_id is None:
+            flash("Choose a feedback entry.")
+        elif action == "mark_read":
+            database.set_feedback_status(feedback_id, "read")
+            flash("Feedback marked as read.")
+        elif action == "archive":
+            database.set_feedback_status(feedback_id, "archived")
+            flash("Feedback archived.")
+        elif action == "delete":
+            database.delete_feedback(feedback_id)
+            flash("Feedback deleted.")
+        else:
+            flash("Choose a valid feedback action.")
+        return redirect(url_for("feedback_inbox"))
+
+    status_filter = request.args.get("status", "all")
+    if status_filter not in {"all", "new", "read", "archived"}:
+        status_filter = "all"
+    messages = database.get_feedback_messages(
+        None if status_filter == "all" else status_filter
+    )
+    return render_template(
+        "admin_section.html",
+        page="feedback",
+        page_title="Community Feedback",
+        page_description="Suggestions, complaints and compliments from the school community.",
+        feedback_messages=messages,
+        status_filter=status_filter,
+    )
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":

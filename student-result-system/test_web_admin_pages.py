@@ -1445,3 +1445,104 @@ def test_successful_login_clears_failed_attempts(admin_client):
         assert len(ip_attempts) == 1
     finally:
         web_app._failed_login_attempts.clear()
+
+
+def test_public_feedback_submission_is_saved():
+    """The public feedback page accepts anonymous submissions."""
+    database.initialize_database()
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    page = client.get("/feedback")
+    assert page.status_code == 200
+
+    response = client.post("/feedback", data={
+        "name": "",
+        "email": "",
+        "feedback_type": "Suggestion",
+        "rating": "4",
+        "message": "Please add a printable report card.",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Thank you for your feedback." in response.data
+
+    messages = database.get_feedback_messages()
+    assert messages[0]["feedback_type"] == "Suggestion"
+    assert messages[0]["rating"] == 4
+    assert messages[0]["name"] is None
+    assert messages[0]["status"] == "new"
+
+
+def test_feedback_validation_rejects_bad_submissions():
+    """Invalid feedback types and messages are refused."""
+    database.initialize_database()
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    with pytest.raises(ValueError):
+        database.save_feedback("", "", "Not A Type", "", "Hello there")
+
+    with pytest.raises(ValueError):
+        database.save_feedback("", "", "Suggestion", "", "")
+
+    with pytest.raises(ValueError):
+        database.save_feedback("", "", "Suggestion", "9", "Hello there")
+
+    with pytest.raises(ValueError):
+        database.save_feedback("", "", "Suggestion", "", "x" * 4001)
+
+
+def test_admin_feedback_inbox_lists_and_manages_feedback(admin_client):
+    """Administrators review, archive, and delete community feedback."""
+    database.save_feedback(
+        "Chidi O.", "chidi@example.com", "Complaint", "2",
+        "The attendance register loads slowly.",
+    )
+    database.save_feedback(
+        "", "", "Website Issue", "", "The logo is blurry on mobile.",
+    )
+
+    inbox = admin_client.get("/feedback/admin")
+    assert inbox.status_code == 200
+    assert b"The attendance register loads slowly." in inbox.data
+    assert b"Anonymous" in inbox.data
+
+    # The status filter separates messages, not their types.
+    archived_only = admin_client.get("/feedback/admin?status=archived")
+    assert b"The attendance register loads slowly." not in archived_only.data
+    new_only = admin_client.get("/feedback/admin?status=new")
+    assert b"The attendance register loads slowly." in new_only.data
+
+    messages = database.get_feedback_messages()
+    first_id = messages[0]["id"]
+
+    read = admin_client.post("/feedback/admin", data={
+        "feedback_id": str(first_id),
+        "action": "mark_read",
+    }, follow_redirects=True)
+    assert b"Feedback marked as read." in read.data
+    assert database.get_feedback_messages(status="read")[0]["id"] == first_id
+
+    archived = admin_client.post("/feedback/admin", data={
+        "feedback_id": str(first_id),
+        "action": "archive",
+    }, follow_redirects=True)
+    assert b"Feedback archived." in archived.data
+
+    deleted = admin_client.post("/feedback/admin", data={
+        "feedback_id": str(first_id),
+        "action": "delete",
+    }, follow_redirects=True)
+    assert b"Feedback deleted." in deleted.data
+    assert all(row["id"] != first_id for row in database.get_feedback_messages())
+
+
+def test_feedback_inbox_requires_admin(admin_client):
+    """Anonymous visitors cannot open the feedback inbox."""
+    from web import app as web_app
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    response = client.get("/feedback/admin")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")
