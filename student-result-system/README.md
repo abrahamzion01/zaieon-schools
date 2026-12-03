@@ -26,11 +26,14 @@ The project is being developed with a focus on simplifying school administration
 - Enroll returning students into current-year classes with next-class suggestions.
 - Carry selected teacher-class assignments into a new academic year.
 - Persistent data storage.
+- Public admission applications reviewed and approved by administrators, with automatic student account and enrollment creation.
+- Public community feedback (anonymous or named) with an administrator-only inbox.
 
 ## School Structure
 
-The system supports the Nigerian primary and secondary school structure:
+The system supports the Nigerian school structure from nursery through senior secondary:
 
+- Nursery 1–3
 - Primary 1–6
 - JSS 1–3
 - SS 1–3
