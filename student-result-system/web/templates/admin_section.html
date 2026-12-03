@@ -539,6 +539,61 @@
                     </table>
                 </div>
             </section>
+
+        {% elif page == 'feedback' %}
+            <section class="management-panel">
+                <h2>Community feedback inbox</h2>
+                <p>Submitted from the public feedback page. Only administrators can read these.</p>
+                <nav class="feedback-filter">
+                    {% for status, label in [('all', 'All'), ('new', 'New'), ('read', 'Read'), ('archived', 'Archived')] %}
+                        <a class="inline-action {{ 'active' if status_filter == status else '' }}"
+                           href="{{ url_for('feedback_inbox', status=status) }}">{{ label }}</a>
+                    {% endfor %}
+                </nav>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Received</th><th>Type</th><th>Rating</th><th>From</th><th>Feedback</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for message in feedback_messages %}
+                                <tr>
+                                    <td>{{ message.created_at }}</td>
+                                    <td>{{ message.feedback_type }}</td>
+                                    <td>{{ message.rating if message.rating is not none else '—' }}</td>
+                                    <td>{{ message.name or 'Anonymous' }}{% if message.email %}<br><small>{{ message.email }}</small>{% endif %}</td>
+                                    <td>{{ message.message }}</td>
+                                    <td>{{ message.status }}</td>
+                                    <td>
+                                        {% if message.status != 'read' %}
+                                            <form class="inline-year-action" method="post" action="{{ url_for('feedback_inbox') }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="feedback_id" value="{{ message.id }}">
+                                                <input type="hidden" name="action" value="mark_read">
+                                                <button class="inline-action-button" type="submit">Mark read</button>
+                                            </form>
+                                        {% endif %}
+                                        {% if message.status != 'archived' %}
+                                            <form class="inline-year-action" method="post" action="{{ url_for('feedback_inbox') }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="feedback_id" value="{{ message.id }}">
+                                                <input type="hidden" name="action" value="archive">
+                                                <button class="inline-action-button" type="submit">Archive</button>
+                                            </form>
+                                        {% endif %}
+                                        <form class="inline-year-action" method="post" action="{{ url_for('feedback_inbox') }}">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="feedback_id" value="{{ message.id }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <button class="inline-action-button" type="submit">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="7" class="empty-state">No feedback has been submitted yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         {% endif %}
 
 {% endblock %}

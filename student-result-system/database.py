@@ -305,6 +305,26 @@ def initialize_database():
         )
     """)
 
+    # Community feedback submitted from the public feedback page.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feedback_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT,
+            email TEXT,
+            feedback_type TEXT NOT NULL
+                CHECK (feedback_type IN (
+                    'Suggestion', 'Complaint', 'Website Issue',
+                    'School Service', 'Compliment', 'General Feedback',
+                    'Other')),
+            rating INTEGER
+                CHECK (rating IS NULL OR (rating >= 1 AND rating <= 5)),
+            message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+            status TEXT NOT NULL DEFAULT 'new'
+                CHECK (status IN ('new', 'read', 'archived')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -1702,6 +1722,81 @@ def get_student_portal_context(user_id):
         "attendance_summary": attendance_summary,
         "recent_attendance": recent_attendance,
     }
+
+VALID_FEEDBACK_TYPES = (
+    "Suggestion", "Complaint", "Website Issue", "School Service",
+    "Compliment", "General Feedback", "Other",
+)
+
+
+def save_feedback(name, email, feedback_type, rating, message):
+    """Store community feedback and return the new message id."""
+    name = (name or "").strip()[:120] or None
+    email = (email or "").strip()[:254] or None
+    feedback_type = (feedback_type or "").strip()
+    message = (message or "").strip()
+    if not message or len(message) > 4000:
+        raise ValueError("Enter feedback between 1 and 4000 characters.")
+    if feedback_type not in VALID_FEEDBACK_TYPES:
+        raise ValueError("Choose a valid feedback type.")
+    if rating in (None, ""):
+        rating = None
+    else:
+        try:
+            rating = int(rating)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Rating must be a whole number from 1 to 5.") from error
+        if not 1 <= rating <= 5:
+            raise ValueError("Rating must be between 1 and 5.")
+
+    with _connection_scope() as connection:
+        cursor = connection.execute("""
+            INSERT INTO feedback_messages (
+                name, email, feedback_type, rating, message
+            ) VALUES (?, ?, ?, ?, ?)
+        """, (name, email, feedback_type, rating, message))
+        return cursor.lastrowid
+
+
+def get_feedback_messages(status=None):
+    """Return community feedback, newest first, optionally by status."""
+    with _connection_scope() as connection:
+        if status:
+            return connection.execute("""
+                SELECT id, name, email, feedback_type, rating, message,
+                       status, created_at
+                FROM feedback_messages
+                WHERE status = ?
+                ORDER BY id DESC
+            """, (status,)).fetchall()
+        return connection.execute("""
+            SELECT id, name, email, feedback_type, rating, message,
+                   status, created_at
+            FROM feedback_messages
+            ORDER BY id DESC
+        """).fetchall()
+
+
+def set_feedback_status(feedback_id, status):
+    """Move a feedback entry between new, read, and archived."""
+    if status not in {"new", "read", "archived"}:
+        raise ValueError("Feedback status must be new, read, or archived.")
+    with _connection_scope() as connection:
+        cursor = connection.execute(
+            "UPDATE feedback_messages SET status = ? WHERE id = ?",
+            (status, feedback_id),
+        )
+        return cursor.rowcount == 1
+
+
+def delete_feedback(feedback_id):
+    """Permanently remove one feedback entry."""
+    with _connection_scope() as connection:
+        cursor = connection.execute(
+            "DELETE FROM feedback_messages WHERE id = ?", (feedback_id,)
+        )
+        return cursor.rowcount == 1
+
 
 if __name__ == "__main__":
     initialize_database()
