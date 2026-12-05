@@ -644,6 +644,81 @@ def change_password():
     return render_template("change_password.html", forced=forced)
 
 
+@app.route("/parents", methods=["GET", "POST"])
+@admin_required
+def manage_parents():
+    """Administrators create parent accounts and link them to students."""
+    database.initialize_database()
+    school_id = session["school_id"]
+    students = database.get_active_students(school_id)
+    parents = database.get_parents_for_school(school_id)
+    parent_created = None
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        if action == "create_parent":
+            parent_username = request.form.get("parent_username", "").strip()
+            if len(parent_username) < 2:
+                flash("Enter a username for the parent account.")
+                return redirect(url_for("manage_parents"))
+            temporary_password = secrets.token_urlsafe(9)
+            if not authentication.register_user(
+                parent_username, temporary_password, "parent",
+                must_change_password=True,
+            ):
+                flash("Account creation failed. Check that the username is available.")
+                return redirect(url_for("manage_parents"))
+            user_id = authentication.get_user_id(parent_username)
+            database.add_school_membership(school_id, user_id, "parent")
+            parent_created = {
+                "username": parent_username,
+                "temporary_password": temporary_password,
+            }
+        elif action == "link_student":
+            try:
+                parent_user_id = int(request.form.get("parent_user_id", ""))
+                student_id = int(request.form.get("student_id", ""))
+                database.link_parent_to_student(
+                    school_id, parent_user_id, student_id
+                )
+            except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+                message = str(error)
+                if isinstance(error, ValueError) and not message:
+                    message = "The student could not be linked."
+                elif "invalid literal" in message or not message:
+                    message = "Choose a parent account and a student to link."
+                flash(message or "The student could not be linked.")
+            else:
+                flash("Student linked to the parent account.", "success")
+        elif action == "unlink_student":
+            try:
+                parent_user_id = int(request.form.get("parent_user_id", ""))
+                student_id = int(request.form.get("student_id", ""))
+                database.unlink_parent_from_student(
+                    school_id, parent_user_id, student_id
+                )
+            except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+                flash(str(error) or "The link could not be removed.")
+            else:
+                flash("Student unlinked from the parent account.", "success")
+        else:
+            flash("Choose a valid parent action.")
+        if parent_created is None:
+            return redirect(url_for("manage_parents"))
+
+    students = database.get_active_students(school_id)
+    parents = database.get_parents_for_school(school_id)
+    return render_template(
+        "admin_section.html",
+        page="parents",
+        page_title="Parents",
+        page_description="Create parent accounts and link them to their children.",
+        parents=parents,
+        students=students,
+        parent_created=parent_created,
+    )
+
+
 @app.route("/dashboard")
 def dashboard():
     if "user_id" not in session:
@@ -739,6 +814,28 @@ def dashboard():
             school=school,
             summary=summary,
             recent_students=recent_students,
+        )
+
+    if role == "parent":
+        children = database.get_parent_children(session["user_id"])
+        child_portals = []
+        for child in children:
+            portal = database.get_student_portal_context(child["user_id"])
+            for term_result in portal["term_results"]:
+                term_result["grade"] = main.calculate_grade(
+                    term_result["average"]
+                )
+            child_portals.append({
+                "student": child,
+                "profile": portal["profile"],
+                "current_enrollment": portal["current_enrollment"],
+                "term_results": portal["term_results"],
+                "attendance_summary": portal["attendance_summary"],
+            })
+
+        return render_template(
+            "parent_dashboard.html",
+            children=child_portals,
         )
 
     return render_template("dashboard.html")

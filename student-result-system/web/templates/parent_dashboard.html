@@ -1,0 +1,156 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Parent Dashboard | ZAIEON Schools{% endblock %}
+
+{% block nav_label %}PARENT MENU{% endblock %}
+{% block nav_items %}{% set active_page = 'dashboard' %}{% include "_parent_nav.html" %}{% endblock %}
+
+{% block profile_avatar %}{{ session.get('username', 'P')[:1]|upper }}{% endblock %}
+{% block profile_role %}Parent{% endblock %}
+
+{% block page_title %}Parent Dashboard{% endblock %}
+{% block page_subtitle %}Your children's academic overview{% endblock %}
+
+{% block dashboard_content %}
+
+        <section class="dashboard-welcome">
+            <div>
+                <span class="welcome-label">PARENT PORTAL</span>
+                <h2>Welcome, {{ session.get('username', 'Parent') }}!</h2>
+                <p>You can view results and attendance for each of your linked children below.</p>
+            </div>
+            <div class="welcome-icon" aria-hidden="true">⚤</div>
+        </section>
+
+        {% for child_portal in children %}
+        <section class="dashboard-welcome" style="margin-top:1.5rem;background:var(--card-bg,#fff);border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:1.25rem">
+            <div>
+                <span class="welcome-label">{{ child_portal.student.registration_number or child_portal.student.full_name }}</span>
+                <h2>{{ child_portal.student.full_name }}</h2>
+                <p>
+                    School: <strong>{{ child_portal.student.school_name }}</strong>
+                    {% if child_portal.current_enrollment %}
+                        · Class: <strong>{{ child_portal.current_enrollment.class_name }}</strong>
+                        · Year: <strong>{{ child_portal.current_enrollment.academic_year_name }}</strong>
+                    {% endif %}
+                </p>
+            </div>
+        </section>
+
+        <div class="stats-grid">
+            <article class="stat-card">
+                <div class="stat-icon students-icon">♙</div>
+                <p>Current Class</p>
+                <h3>{{ child_portal.current_enrollment.class_name if child_portal.current_enrollment else '—' }}</h3>
+                <span>{{ child_portal.current_enrollment.academic_year_name if child_portal.current_enrollment else 'No active enrollment' }}</span>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon results-icon">▤</div>
+                <p>Terms Recorded</p>
+                <h3>{{ child_portal.term_results|length }}</h3>
+                <span>Academic term reports</span>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon highest-icon">↗</div>
+                <p>Latest Average</p>
+                <h3>
+                    {% if child_portal.term_results %}
+                        {{ '%.2f%%'|format(child_portal.term_results[0].average) }}
+                        <small style="font-size:0.45em;color:var(--text-muted,#64748b)">{{ child_portal.term_results[0].grade }}</small>
+                    {% else %}
+                        —
+                    {% endif %}
+                </h3>
+                <span>Most recent term</span>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon attendance-icon">▦</div>
+                <p>Attendance Rate</p>
+                <h3>
+                    {% if child_portal.attendance_summary and child_portal.attendance_summary.attendance_rate is not none %}
+                        {{ '%.0f%%'|format(child_portal.attendance_summary.attendance_rate) }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </h3>
+                <span>{{ child_portal.attendance_summary.marked_days ~ ' days recorded' if child_portal.attendance_summary and child_portal.attendance_summary.marked_days else 'No records' }}</span>
+            </article>
+        </div>
+
+        {% if child_portal.term_results %}
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Academic Results — {{ child_portal.student.full_name }}</h2>
+                    <p>Term-by-term breakdown of subjects, scores, and overall performance.</p>
+                </div>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Term</th>
+                            <th>Class</th>
+                            <th>Subject</th>
+                            <th>Score</th>
+                            <th>Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in child_portal.term_results %}
+                            <tr>
+                                <td>{{ result.term_name }}</td>
+                                <td>{{ result.class_name }}</td>
+                                <td>{{ result.subject }}</td>
+                                <td>{{ '%.1f%%'|format(result.average) }}</td>
+                                <td><strong>{{ result.grade }}</strong></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if child_portal.recent_attendance %}
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Recent Attendance — {{ child_portal.student.full_name }}</h2>
+                    <p>Last 10 recorded attendance entries.</p>
+                </div>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in child_portal.recent_attendance %}
+                            <tr>
+                                <td>{{ record.attendance_date }}</td>
+                                <td>{{ record.status }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if not child_portal.term_results and not child_portal.recent_attendance %}
+            <p style="margin:1.5rem 0;color:var(--text-muted,#64748b)">No academic records or attendance have been entered for this child yet.</p>
+        {% endif %}
+
+        {% if not loop.last %}<hr style="border:none;border-top:1px solid var(--border,#e2e8f0);margin:2rem 0">{% endif %}
+        {% else %}
+        <p style="margin:1.5rem 0;color:var(--text-muted,#64748b)">No children have been linked to your account yet. Contact the school office to link your children to your parent account.</p>
+        {% endfor %}
+
+{% endblock %}

@@ -63,7 +63,7 @@ def initialize_database():
             password_hash TEXT NOT NULL,
             salt TEXT NOT NULL,
             role TEXT NOT NULL
-                CHECK(role IN ('student', 'teacher', 'admin'))
+                CHECK(role IN ('student', 'teacher', 'admin', 'parent'))
         )
     """)
 
@@ -202,7 +202,7 @@ def initialize_database():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             school_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
-            role TEXT NOT NULL CHECK (role IN ('admin', 'teacher', 'student')),
+            role TEXT NOT NULL CHECK (role IN ('admin', 'teacher', 'student', 'parent')),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE (school_id, user_id),
             FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
@@ -353,6 +353,19 @@ def initialize_database():
             FOREIGN KEY (class_id) REFERENCES school_classes(id) ON DELETE RESTRICT,
             FOREIGN KEY (reviewed_by) REFERENCES users(id),
             FOREIGN KEY (student_id) REFERENCES students(id)
+        )
+    """)
+
+    # Links parent accounts to the students they supervise.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS parent_students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            parent_user_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (parent_user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+            UNIQUE(parent_user_id, student_id)
         )
     """)
 
@@ -1972,6 +1985,131 @@ def mark_application_declined(school_id, application_id, reviewer_id):
                 reviewed_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """, (reviewer_id, application_id))
+
+
+def add_school_membership(school_id, user_id, role):
+    """Attach a user to a school with the given role, if not already there."""
+    if role not in {"admin", "teacher", "student", "parent"}:
+        raise ValueError("Unknown membership role.")
+    with _connection_scope() as connection:
+        existing = connection.execute("""
+            SELECT 1 FROM school_memberships
+            WHERE school_id = ? AND user_id = ?
+        """, (school_id, user_id)).fetchone()
+        if existing:
+            return False
+        connection.execute("""
+            INSERT INTO school_memberships (school_id, user_id, role)
+            VALUES (?, ?, ?)
+        """, (school_id, user_id, role))
+        return True
+
+
+def get_parents_for_school(school_id):
+    """Return parent accounts in a school with their linked children."""
+    with _connection_scope() as connection:
+        parents = connection.execute("""
+            SELECT users.id AS parent_user_id, users.username,
+                   school_memberships.role
+            FROM users
+            JOIN school_memberships ON school_memberships.user_id = users.id
+            WHERE school_memberships.school_id = ?
+              AND school_memberships.role = 'parent'
+            ORDER BY users.username COLLATE NOCASE
+        """, (school_id,)).fetchall()
+        children = connection.execute("""
+            SELECT parent_students.parent_user_id, students.id AS student_id,
+                   students.full_name, students.registration_number
+            FROM parent_students
+            JOIN students ON students.id = parent_students.student_id
+            JOIN users ON users.id = parent_students.parent_user_id
+            WHERE students.school_id = ?
+            ORDER BY students.full_name COLLATE NOCASE
+        """, (school_id,)).fetchall()
+
+        children_by_parent = {}
+        for child in children:
+            children_by_parent.setdefault(child["parent_user_id"], []).append(child)
+        return [
+            {
+                "parent_user_id": parent["parent_user_id"],
+                "username": parent["username"],
+                "children": children_by_parent.get(parent["parent_user_id"], []),
+            }
+            for parent in parents
+        ]
+
+
+def get_active_students(school_id):
+    """Return active students in a school for parent-account linking."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT id AS student_id, full_name, registration_number
+            FROM students
+            WHERE school_id = ? AND is_active = 1
+            ORDER BY full_name COLLATE NOCASE
+        """, (school_id,)).fetchall()
+
+
+def get_parent_children(parent_user_id):
+    """Return the students linked to a parent account, newest school first."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT students.id AS student_id,
+                   students.user_id,
+                   students.full_name,
+                   students.registration_number,
+                   students.school_id,
+                   schools.name AS school_name
+            FROM parent_students
+            JOIN students ON students.id = parent_students.student_id
+            JOIN schools ON schools.id = students.school_id
+            WHERE parent_students.parent_user_id = ?
+              AND students.is_active = 1
+            ORDER BY students.school_id, students.full_name COLLATE NOCASE
+        """, (parent_user_id,)).fetchall()
+
+
+def link_parent_to_student(school_id, parent_user_id, student_id):
+    """Link a parent account to a student in the same school."""
+    with _connection_scope() as connection:
+        parent = connection.execute("""
+            SELECT 1 FROM school_memberships
+            WHERE school_id = ? AND user_id = ? AND role = 'parent'
+        """, (school_id, parent_user_id)).fetchone()
+        if parent is None:
+            raise ValueError("Choose a parent account in this school.")
+        student = connection.execute("""
+            SELECT 1 FROM students
+            WHERE id = ? AND school_id = ? AND is_active = 1
+        """, (student_id, school_id)).fetchone()
+        if student is None:
+            raise ValueError("Choose an active student in this school.")
+        existing = connection.execute("""
+            SELECT 1 FROM parent_students
+            WHERE parent_user_id = ? AND student_id = ?
+        """, (parent_user_id, student_id)).fetchone()
+        if existing:
+            raise ValueError("That student is already linked to this parent.")
+        connection.execute("""
+            INSERT INTO parent_students (parent_user_id, student_id)
+            VALUES (?, ?)
+        """, (parent_user_id, student_id))
+
+
+def unlink_parent_from_student(school_id, parent_user_id, student_id):
+    """Remove the link between a parent account and a student."""
+    with _connection_scope() as connection:
+        student = connection.execute(
+            "SELECT 1 FROM students WHERE id = ? AND school_id = ?",
+            (student_id, school_id),
+        ).fetchone()
+        if student is None:
+            raise ValueError("Choose a student in this school.")
+        connection.execute("""
+            DELETE FROM parent_students
+            WHERE parent_user_id = ? AND student_id = ?
+        """, (parent_user_id, student_id))
 
 
 if __name__ == "__main__":

@@ -9,6 +9,14 @@
 
 {% block dashboard_content %}
 
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash-message {{ 'flash-success' if category == 'success' else '' }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
         {% if page == 'results' %}
             <section class="management-panel">
                 {% if terms %}
@@ -650,6 +658,72 @@
                                 </tr>
                             {% else %}
                                 <tr><td colspan="6" class="empty-state">No applications in this view yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        {% elif page == 'parents' %}
+            <section class="management-panel">
+                <h2>Parent accounts</h2>
+                <p>Create parent login accounts and link them to students. A parent can view their linked children's results and attendance once linked.</p>
+                {% if parent_created %}
+                    <div class="flash-message flash-success">
+                        <strong>Parent account created for {{ parent_created.username }}.</strong>
+                        <p>Temporary password: <strong>{{ parent_created.temporary_password }}</strong></p>
+                        <p>Share these credentials securely. The parent must change the password on first login.</p>
+                    </div>
+                {% endif %}
+                <form class="management-form" method="post" action="{{ url_for('manage_parents') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="create_parent">
+                    <div class="form-field">
+                        <label for="parent-username">New parent username</label>
+                        <input id="parent-username" name="parent_username" type="text" minlength="2" maxlength="80" autocomplete="off" required>
+                    </div>
+                    <button class="management-submit" type="submit">Create Parent Account</button>
+                </form>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Username</th><th>Linked children</th></tr></thead>
+                        <tbody>
+                            {% for parent in parents %}
+                                <tr>
+                                    <td>{{ parent.username }}</td>
+                                    <td>
+                                        {% for child in parent.children %}
+                                            <span>{{ child.full_name }} ({{ child.registration_number }})</span>
+                                            <form class="inline-year-action" method="post" action="{{ url_for('manage_parents') }}" style="display:inline">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="action" value="unlink_student">
+                                                <input type="hidden" name="parent_user_id" value="{{ parent.parent_user_id }}">
+                                                <input type="hidden" name="student_id" value="{{ child.student_id }}">
+                                                <button class="inline-action-button" type="submit">Unlink</button>
+                                            </form>
+                                            <br>
+                                        {% else %}
+                                            <em>No children linked yet.</em>
+                                        {% endfor %}
+                                        <form class="inline-year-action" method="post" action="{{ url_for('manage_parents') }}">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="link_student">
+                                            <input type="hidden" name="parent_user_id" value="{{ parent.parent_user_id }}">
+                                            <div class="form-field" style="display:inline-flex;gap:4px;align-items:center">
+                                                <label for="link-student-{{ parent.parent_user_id }}" class="sr-only">Student to link</label>
+                                                <select id="link-student-{{ parent.parent_user_id }}" name="student_id" style="width:auto" required>
+                                                    <option value="">Link a student</option>
+                                                    {% for student in students %}
+                                                        <option value="{{ student.student_id }}">{{ student.full_name }} ({{ student.registration_number }})</option>
+                                                    {% endfor %}
+                                                </select>
+                                                <button class="inline-action-button" type="submit">Link</button>
+                                            </div>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="2" class="empty-state">No parent accounts yet. Create one above.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

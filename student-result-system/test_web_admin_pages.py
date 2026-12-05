@@ -1,6 +1,7 @@
 import json
 
 import pytest
+import secrets
 
 import authentication
 import database
@@ -1725,3 +1726,185 @@ def test_applications_page_requires_admin():
     response = client.get("/applications")
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/login")
+
+
+def test_admin_creates_parent_account_and_links_student(admin_client):
+    """Administrators create parent accounts and link them to students."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    school = database.get_school_context(school_id)
+    school_classes = database.get_school_classes(school_id)
+    primary_one = next(r for r in school_classes if r["name"] == "Primary 1")
+
+    # Create a student with a user account so get_active_students finds it.
+    student_user_id = authentication.register_student_with_enrollment(
+        "parent-test-student", "TestStudent1", "REG-PT-001",
+        "Test Student", school_id, primary_one["id"],
+        school["academic_year_id"],
+    )
+    connection = database.get_connection()
+    try:
+        student_row = connection.execute(
+            "SELECT id FROM students WHERE user_id = ?", (student_user_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+    assert student_row, "register_student_with_enrollment must create a student"
+    student_id = student_row["id"]
+
+    # Create a parent account.
+    response = admin_client.post("/parents", data={
+        "action": "create_parent",
+        "parent_username": "ada-parent",
+    }, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"Parent account created for ada-parent." in response.data
+
+    # Verify the parent is listed in /parents.
+    list_page = admin_client.get("/parents")
+    assert b"ada-parent" in list_page.data
+
+    # Get the parent's user id.
+    connection = database.get_connection()
+    try:
+        parent_user_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?", ("ada-parent",)
+        ).fetchone()["id"]
+    finally:
+        connection.close()
+
+    # Link the parent to the student.
+    linked = admin_client.post("/parents", data={
+        "action": "link_student",
+        "parent_user_id": str(parent_user_id),
+        "student_id": str(student_id),
+    }, follow_redirects=True)
+    assert b"Student linked to the parent account." in linked.data
+
+    # Verify the link shows the student.
+    list_page = admin_client.get("/parents")
+    assert b"ada-parent" in list_page.data
+    assert b"Test Student" in list_page.data
+
+    # Unlink the student.
+    unlinked = admin_client.post("/parents", data={
+        "action": "unlink_student",
+        "parent_user_id": str(parent_user_id),
+        "student_id": str(student_id),
+    }, follow_redirects=True)
+    assert b"Student unlinked from the parent account." in unlinked.data
+
+
+def test_parent_dashboard_shows_linked_child_results(admin_client):
+    """A parent with a linked student sees that child's results and attendance."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+    school = database.get_school_context(school_id)
+    school_classes = database.get_school_classes(school_id)
+    primary_one = next(r for r in school_classes if r["name"] == "Primary 1")
+
+    # Create a student with a user account.
+    student_user_id = authentication.register_student_with_enrollment(
+        "tunde-child", "TestStudent2", "REG-TC-001",
+        "Tunde Child", school_id, primary_one["id"],
+        school["academic_year_id"],
+    )
+    connection = database.get_connection()
+    try:
+        student_row = connection.execute(
+            "SELECT id, full_name FROM students WHERE user_id = ?",
+            (student_user_id,)
+        ).fetchone()
+    finally:
+        connection.close()
+    assert student_row, "register_student_with_enrollment must create a student"
+    student_id = student_row["id"]
+    student_name = student_row["full_name"]
+
+    # Create a parent and set a known password directly (bypasses the
+    # generated temporary password, which is only shown once in the UI).
+    admin_client.post("/parents", data={
+        "action": "create_parent",
+        "parent_username": "tunde-parent",
+    })
+    connection = database.get_connection()
+    try:
+        parent_user_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?", ("tunde-parent",)
+        ).fetchone()["id"]
+        salt = secrets.token_hex(16)
+        password_hash = authentication.hash_password(
+            "KnownParentPass1", salt
+        )
+        connection.execute(
+            "UPDATE users SET password_hash = ?, salt = ?, "
+            "must_change_password = 0 WHERE id = ?",
+            (password_hash, salt, parent_user_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    admin_client.post("/parents", data={
+        "action": "link_student",
+        "parent_user_id": str(parent_user_id),
+        "student_id": str(student_id),
+    })
+
+    # Sign in as the parent with the known password.
+    parent_client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+    parent_client.post("/login", data={
+        "username": "tunde-parent",
+        "password": "KnownParentPass1",
+    })
+
+    # Access the parent dashboard.
+    dashboard = parent_client.get("/dashboard", follow_redirects=True)
+    assert dashboard.status_code == 200
+    assert student_name.encode() in dashboard.data
+
+
+def test_parents_page_requires_admin():
+    """Anonymous visitors cannot open the parent management page."""
+    client = web_app.app.test_client()
+    web_app.app.config["TESTING"] = True
+
+    response = client.get("/parents")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/login")
+
+
+def test_link_parent_rejects_invalid_student(admin_client):
+    """Linking a parent to a non-existent or cross-school student is refused."""
+    with admin_client.session_transaction() as session:
+        school_id = session["school_id"]
+
+    # Create a parent first.
+    admin_client.post("/parents", data={
+        "action": "create_parent",
+        "parent_username": "bad-link-parent",
+    })
+    connection = database.get_connection()
+    try:
+        parent_user_id = connection.execute(
+            "SELECT id FROM users WHERE username = ?", ("bad-link-parent",)
+        ).fetchone()["id"]
+    finally:
+        connection.close()
+
+    # Try to link a non-existent student.
+    bad_student = admin_client.post("/parents", data={
+        "action": "link_student",
+        "parent_user_id": str(parent_user_id),
+        "student_id": "999999",
+    }, follow_redirects=True)
+    assert b"Choose an active student" in bad_student.data
+
+    # Try to link without a student (the route flashes a friendly message).
+    no_student = admin_client.post("/parents", data={
+        "action": "link_student",
+        "parent_user_id": str(parent_user_id),
+        "student_id": "",
+    }, follow_redirects=True)
+    assert b"Choose a parent account and a student to link." in no_student.data
