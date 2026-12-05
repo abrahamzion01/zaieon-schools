@@ -1,4 +1,5 @@
 <nav class="sidebar-nav">
     <a href="{{ url_for('dashboard') }}" class="nav-link {{ 'active' if active_page == 'dashboard' else '' }}"><span>▦</span> Dashboard</a>
+    <a href="{{ url_for('announcement_board') }}" class="nav-link {{ 'active' if active_page == 'announcements' else '' }}"><span>◈</span> Announcements</a>
     <a href="{{ url_for('change_password') }}" class="nav-link {{ 'active' if active_page == 'password' else '' }}"><span>⚙</span> Change Password</a>
 </nav>

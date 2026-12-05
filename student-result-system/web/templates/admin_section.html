@@ -743,6 +743,65 @@
                 </div>
             </section>
 
+        {% elif page == 'announcements' %}
+            <section class="management-panel">
+                <h2>Publish an announcement</h2>
+                <p>Choose who should see this message on their announcements page.</p>
+                <form class="management-form" method="post" action="{{ url_for('manage_announcements') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="create">
+                    <div class="form-field">
+                        <label for="announcement-title">Title</label>
+                        <input id="announcement-title" type="text" name="title" maxlength="150" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="announcement-audience">Audience</label>
+                        <select id="announcement-audience" name="audience" required>
+                            {% for value, label in audiences.items() %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="announcement-body">Message</label>
+                        <textarea id="announcement-body" name="body" rows="5" maxlength="5000" required></textarea>
+                    </div>
+                    <button class="management-submit" type="submit">Publish</button>
+                </form>
+            </section>
+
+            <section class="management-panel">
+                <h2>Published announcements</h2>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Announcement</th><th>Audience</th><th>Published By</th><th>Date</th><th></th></tr></thead>
+                        <tbody>
+                            {% for announcement in announcements %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ announcement.title }}</strong><br>
+                                        <small>{{ announcement.body|truncate(140) }}</small>
+                                    </td>
+                                    <td>{{ audiences.get(announcement.audience, announcement.audience) }}</td>
+                                    <td>{{ announcement.author or '—' }}</td>
+                                    <td>{{ announcement.created_at }}</td>
+                                    <td>
+                                        <form method="post" action="{{ url_for('manage_announcements') }}" style="display:inline">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="announcement_id" value="{{ announcement.id }}">
+                                            <button class="inline-action" type="submit">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="empty-state">No announcements have been published yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
         {% elif page == 'feedback' %}
             <section class="management-panel">
                 <h2>Community feedback inbox</h2>
