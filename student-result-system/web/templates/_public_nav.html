@@ -1,0 +1,10 @@
+<nav class="public-nav" aria-label="Main navigation">
+    <a href="{{ url_for('home') }}" class="{{ 'active' if request.endpoint == 'home' else '' }}">Home</a>
+    <a href="{{ url_for('about') }}" class="{{ 'active' if request.endpoint == 'about' else '' }}">About</a>
+    <a href="{{ url_for('academics') }}" class="{{ 'active' if request.endpoint == 'academics' else '' }}">Academics</a>
+    <a href="{{ url_for('gallery') }}" class="{{ 'active' if request.endpoint == 'gallery' else '' }}">Gallery</a>
+    <a href="{{ url_for('news') }}" class="{{ 'active' if request.endpoint == 'news' else '' }}">News</a>
+    <a href="{{ url_for('contact') }}" class="{{ 'active' if request.endpoint == 'contact' else '' }}">Contact</a>
+    <a href="{{ url_for('apply_for_admission') }}" class="public-nav-apply {{ 'active' if request.endpoint == 'apply_for_admission' else '' }}">Apply</a>
+    <a href="{{ url_for('login') }}" class="public-nav-login">Portal Login</a>
+</nav>

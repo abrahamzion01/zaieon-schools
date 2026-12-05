@@ -3,16 +3,105 @@
 {% block title %}ZAIEON Schools | Empowering Schools. Developing Futures.{% endblock %}
 
 {% block landing_content %}
-    <main>
-        <h2>Empowering Schools. Developing Futures.</h2>
+    <main class="public-hero">
+        <div class="hero-copy">
+            <span class="eyebrow">Welcome to ZAIEON Schools</span>
+            <h2>Empowering Schools.<br>Developing Futures.</h2>
+            <p>
+                A smarter way to manage student records, academic results,
+                attendance, and school activities — now with printable report
+                cards, term fees, and secure family portals.
+            </p>
+            <div class="hero-actions">
+                <a href="{{ url_for('apply_for_admission') }}" class="btn-primary">
+                    Apply for Admission
+                </a>
+                <a href="{{ url_for('login') }}" class="btn-secondary">
+                    Portal Login
+                </a>
+            </div>
+            <ul class="hero-points">
+                <li>Nursery, primary, and secondary classes</li>
+                <li>Termly results, report cards, and attendance</li>
+                <li>Clear fee statements for every family</li>
+            </ul>
+        </div>
 
-        <p>
-            A smarter way to manage student records, academic results,
-            attendance, and school activities.
-        </p>
-
-        <a href="{{ url_for('login') }}" class="get-started-btn">
-             Get Started
-        </a>
+        <aside class="hero-panel">
+            <h3>One school, one record</h3>
+            <p>
+                Staff, students, and parents work from the same up-to-date
+                information, from the first day of term to the final report.
+            </p>
+            <ul>
+                <li><span>▤</span> Results and printable report cards</li>
+                <li><span>₦</span> Fees, payments, and balances</li>
+                <li><span>◷</span> Daily attendance registers</li>
+                <li><span>◈</span> School announcements</li>
+            </ul>
+            <a href="{{ url_for('about') }}" class="panel-link">Learn about our school &rarr;</a>
+        </aside>
     </main>
+
+    <section class="home-stats" aria-label="School at a glance">
+        <div>
+            <strong>3</strong>
+            <span>School stages</span>
+        </div>
+        <div>
+            <strong>9+</strong>
+            <span>Subjects per class</span>
+        </div>
+        <div>
+            <strong>3</strong>
+            <span>Terms each year</span>
+        </div>
+        <div>
+            <strong>24/7</strong>
+            <span>Family portal access</span>
+        </div>
+    </section>
+
+    <section class="home-highlights">
+        <article>
+            <span class="highlight-icon">◎</span>
+            <h3>Learning that lasts</h3>
+            <p>
+                A broad, balanced curriculum builds strong foundations in
+                literacy, numeracy, science, and the arts.
+            </p>
+            <a href="{{ url_for('academics') }}">Explore academics &rarr;</a>
+        </article>
+        <article>
+            <span class="highlight-icon">☺</span>
+            <h3>A caring community</h3>
+            <p>
+                Small classes and attentive teachers help every child feel
+                known, safe, and ready to do their best.
+            </p>
+            <a href="{{ url_for('about') }}">Meet the school &rarr;</a>
+        </article>
+        <article>
+            <span class="highlight-icon">✉</span>
+            <h3>Stay connected</h3>
+            <p>
+                Announcements, results, attendance, and fee statements keep
+                families close to everyday school life.
+            </p>
+            <a href="{{ url_for('contact') }}">Get in touch &rarr;</a>
+        </article>
+    </section>
+
+    <section class="home-cta">
+        <div>
+            <h2>Ready to join the ZAIEON family?</h2>
+            <p>
+                Applications are open. Submit an application online and the
+                school office will guide you through the next steps.
+            </p>
+        </div>
+        <a href="{{ url_for('apply_for_admission') }}" class="btn-primary">
+            Start an application
+        </a>
+    </section>
 {% endblock %}
