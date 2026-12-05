@@ -369,8 +369,104 @@ def initialize_database():
         )
     """)
 
+    _upgrade_role_constraints(connection)
+
     connection.commit()
     connection.close()
+
+
+def _upgrade_role_constraints(connection):
+    """Rebuild tables whose role CHECK constraints predate the parent role.
+
+    SQLite cannot alter a CHECK constraint in place, so databases created
+    before the parent portal must have their `users` and `school_memberships`
+    tables rebuilt. This is a no-op on current schemas and preserves every
+    row, including the users, memberships, and parent links already stored.
+    """
+
+    def allows_parent(table):
+        row = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table,),
+        ).fetchone()
+        return row is None or "'parent'" in row["sql"]
+
+    if allows_parent("users") and allows_parent("school_memberships"):
+        return
+
+    connection.commit()
+    connection.execute("PRAGMA foreign_keys = OFF")
+    try:
+        connection.execute("BEGIN")
+
+        if not allows_parent("users"):
+            connection.execute("DROP TABLE IF EXISTS users_rebuild")
+            connection.execute("""
+                CREATE TABLE users_rebuild (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    salt TEXT NOT NULL,
+                    role TEXT NOT NULL
+                        CHECK(role IN ('student', 'teacher', 'admin', 'parent')),
+                    must_change_password INTEGER NOT NULL DEFAULT 0
+                )
+            """)
+            connection.execute("""
+                INSERT INTO users_rebuild
+                    (id, username, password_hash, salt, role,
+                     must_change_password)
+                SELECT id, username, password_hash, salt, role,
+                       must_change_password
+                FROM users
+            """)
+            connection.execute("DROP TABLE users")
+            connection.execute(
+                "ALTER TABLE users_rebuild RENAME TO users"
+            )
+
+        if not allows_parent("school_memberships"):
+            connection.execute("DROP TABLE IF EXISTS school_memberships_rebuild")
+            connection.execute("""
+                CREATE TABLE school_memberships_rebuild (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    school_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    role TEXT NOT NULL
+                        CHECK (role IN ('admin', 'teacher', 'student', 'parent')),
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (school_id, user_id),
+                    FOREIGN KEY (school_id) REFERENCES schools(id)
+                        ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id)
+                        ON DELETE CASCADE
+                )
+            """)
+            connection.execute("""
+                INSERT INTO school_memberships_rebuild
+                    (id, school_id, user_id, role, created_at)
+                SELECT id, school_id, user_id, role, created_at
+                FROM school_memberships
+            """)
+            connection.execute("DROP TABLE school_memberships")
+            connection.execute(
+                "ALTER TABLE school_memberships_rebuild "
+                "RENAME TO school_memberships"
+            )
+
+        violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            raise sqlite3.IntegrityError(
+                "Role-constraint migration left foreign-key violations: "
+                f"{violations}"
+            )
+
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON")
 
 
 def _validated_date(value, field_name):
