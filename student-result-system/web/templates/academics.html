@@ -1,0 +1,118 @@
+{% extends "landing.html" %}
+
+{% block title %}Academics | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="public-page">
+        <section class="page-banner">
+            <span class="eyebrow">Academics</span>
+            <h2>A broad curriculum, taught well</h2>
+            <p>
+                From the first days of nursery to senior secondary, our
+                programmes build knowledge step by step and help students
+                become independent, thoughtful learners.
+            </p>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">Our stages</h3>
+            <div class="stage-grid">
+                <article>
+                    <span class="stage-tag">Nursery</span>
+                    <h4>Early years</h4>
+                    <p>
+                        Play-based learning that develops language, number
+                        sense, motor skills, and confidence in a calm, happy
+                        setting.
+                    </p>
+                    <ul>
+                        <li>Literacy and storytelling</li>
+                        <li>Numbers and shapes</li>
+                        <li>Music, art, and movement</li>
+                    </ul>
+                </article>
+                <article>
+                    <span class="stage-tag">Primary</span>
+                    <h4>Primary school</h4>
+                    <p>
+                        A strong core of English, mathematics, and science,
+                        rounded out by social studies, technology, and the
+                        creative arts.
+                    </p>
+                    <ul>
+                        <li>English language and reading</li>
+                        <li>Mathematics and basic science</li>
+                        <li>Social studies and computer studies</li>
+                    </ul>
+                </article>
+                <article>
+                    <span class="stage-tag">Secondary</span>
+                    <h4>Junior and senior secondary</h4>
+                    <p>
+                        Subject depth, practical work, and examination
+                        preparation, with guidance for the next stage of
+                        education.
+                    </p>
+                    <ul>
+                        <li>Sciences and mathematics</li>
+                        <li>Languages and humanities</li>
+                        <li>Business, technology, and the arts</li>
+                    </ul>
+                </article>
+            </div>
+        </section>
+
+        <section class="page-section two-column">
+            <div>
+                <h3>How we assess</h3>
+                <p>
+                    Continuous assessment and term examinations combine to
+                    give a clear picture of progress. Every term ends with a
+                    report card showing subject scores, grades, class
+                    position, attendance, and teacher remarks.
+                </p>
+            </div>
+            <div>
+                <h3>Support for every learner</h3>
+                <p>
+                    Teachers track progress closely and provide extra help
+                    where it is needed. Parents can follow results and
+                    attendance through the family portal and speak with the
+                    school whenever they have a concern.
+                </p>
+            </div>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">Beyond the classroom</h3>
+            <div class="value-grid">
+                <article>
+                    <span class="highlight-icon">⚽</span>
+                    <h4>Sport</h4>
+                    <p>Team games, athletics, and healthy competition.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">♫</span>
+                    <h4>Music and drama</h4>
+                    <p>Performance, choir, and creative expression.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">⚗</span>
+                    <h4>Science and making</h4>
+                    <p>Experiments, projects, and hands-on discovery.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">◈</span>
+                    <h4>Leadership</h4>
+                    <p>Clubs, service, and responsibility for older students.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="page-cta">
+            <h3>Want to know more about a class?</h3>
+            <p>Speak with the school office about our curriculum and admissions.</p>
+            <a href="{{ url_for('contact') }}" class="btn-primary">Ask a question</a>
+        </section>
+    </main>
+{% endblock %}

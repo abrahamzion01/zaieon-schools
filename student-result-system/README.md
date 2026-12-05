@@ -33,6 +33,7 @@ The project is being developed with a focus on simplifying school administration
 - Fees and payments: administrators set term fees per class or school-wide, record payments, and track balances; students and linked parents can view and print their fee statements.
 - School announcements published by administrators for everyone, teachers, students, or parents, with a role-filtered board for each audience.
 - Optional email notifications: applicants and feedback senders receive acknowledgements, and admission decisions are emailed when SMTP is configured.
+- Public school website with Home, About, Academics, Gallery, News, and Contact pages, plus online admission and feedback forms.
 
 ## School Structure
 
@@ -236,6 +237,22 @@ feedback, the issued student credentials when an application is approved, and
 a decision notice when it is declined. Messages are only sent when the sender
 left a valid email address; failures are logged and never block the request.
 Leaving SMTP unconfigured is supported — everything is skipped quietly.
+
+## Public Website
+
+The public site gives prospective families a complete view of the school:
+
+- **Home** — an overview of the school, key features, and calls to apply or log in.
+- **About** — mission, vision, values, and the nursery-to-secondary journey.
+- **Academics** — the curriculum for each stage, assessment approach, and co-curricular activities.
+- **Gallery** — a photo grid of school life.
+- **News** — school-wide announcements plus term dates and upcoming events.
+- **Contact** — office details and a message form that delivers to the administrator feedback inbox.
+
+Admission applications and feedback remain available from the site navigation. The
+News page reads announcements with the `everyone` audience, so publishing a
+school-wide announcement also publishes it publicly. Contact messages are stored
+as `General Feedback` with the chosen subject in the message body.
 
 ## Production Deployment
 

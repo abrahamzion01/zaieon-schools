@@ -1,0 +1,96 @@
+{% extends "landing.html" %}
+
+{% block title %}News and Events | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="public-page">
+        <section class="page-banner">
+            <span class="eyebrow">News and events</span>
+            <h2>What is happening at school</h2>
+            <p>
+                Notices from the school office, term dates, and highlights
+                from school life.
+            </p>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">From the school office</h3>
+            <div class="news-list">
+                {% for announcement in announcements %}
+                    <article class="news-item">
+                        <div class="news-meta">
+                            <span>{{ announcement.created_at }}</span>
+                            <span class="news-tag">School notice</span>
+                        </div>
+                        <h4>{{ announcement.title }}</h4>
+                        <p>{{ announcement.body }}</p>
+                    </article>
+                {% else %}
+                    <p class="empty-note">
+                        There are no public notices at the moment. Please check
+                        back soon, or sign in to the family portal for
+                        announcements sent to your role.
+                    </p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">Term dates at a glance</h3>
+            <div class="stage-grid">
+                <article>
+                    <span class="stage-tag">Term 1</span>
+                    <h4>September — December</h4>
+                    <p>Resumption, continuous assessment, and end-of-term examinations.</p>
+                </article>
+                <article>
+                    <span class="stage-tag">Term 2</span>
+                    <h4>January — March</h4>
+                    <p>A full teaching term with practical work, projects, and reports.</p>
+                </article>
+                <article>
+                    <span class="stage-tag">Term 3</span>
+                    <h4>April — July</h4>
+                    <p>Revision, final examinations, prize giving, and promotion.</p>
+                </article>
+            </div>
+            <p class="gallery-note">
+                Exact dates are published by the school office each year and
+                shared through the portal.
+            </p>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">Coming up</h3>
+            <ul class="event-list">
+                <li>
+                    <span class="event-date">SEP</span>
+                    <div>
+                        <strong>New term begins</strong>
+                        <p>Welcome back to all returning pupils and families.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="event-date">OCT</span>
+                    <div>
+                        <strong>Open day</strong>
+                        <p>Visit the school, meet teachers, and tour the classrooms.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="event-date">DEC</span>
+                    <div>
+                        <strong>End-of-term celebration</strong>
+                        <p>Reports, performances, and awards for the first term.</p>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <section class="page-cta">
+            <h3>Never miss an update</h3>
+            <p>Sign in to the portal for announcements sent to your role.</p>
+            <a href="{{ url_for('login') }}" class="btn-primary">Portal login</a>
+        </section>
+    </main>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "landing.html" %}
+
+{% block title %}About Us | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="public-page">
+        <section class="page-banner">
+            <span class="eyebrow">About us</span>
+            <h2>A school built around every child</h2>
+            <p>
+                ZAIEON Schools exists to give young people an excellent
+                education and the character to use it well. We combine
+                academic rigour with warmth, structure, and genuine care.
+            </p>
+        </section>
+
+        <section class="page-section two-column">
+            <div>
+                <h3>Our mission</h3>
+                <p>
+                    To provide a broad, challenging, and joyful education that
+                    helps every learner grow in knowledge, confidence, and
+                    integrity.
+                </p>
+            </div>
+            <div>
+                <h3>Our vision</h3>
+                <p>
+                    To be a school community known for strong results, kind
+                    people, and graduates who contribute meaningfully to
+                    society.
+                </p>
+            </div>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">What we value</h3>
+            <div class="value-grid">
+                <article>
+                    <span class="highlight-icon">◆</span>
+                    <h4>Excellence</h4>
+                    <p>High expectations, careful teaching, and steady effort.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">♥</span>
+                    <h4>Care</h4>
+                    <p>A safe, welcoming community where every child belongs.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">⚖</span>
+                    <h4>Integrity</h4>
+                    <p>Honesty, fairness, and responsibility in all we do.</p>
+                </article>
+                <article>
+                    <span class="highlight-icon">✦</span>
+                    <h4>Curiosity</h4>
+                    <p>Questions, discovery, and a lifelong love of learning.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="page-section">
+            <h3 class="public-heading">Our school journey</h3>
+            <ol class="timeline">
+                <li>
+                    <strong>Nursery</strong>
+                    <p>
+                        Play-based learning, early literacy and numeracy, and
+                        plenty of time to wonder.
+                    </p>
+                </li>
+                <li>
+                    <strong>Primary</strong>
+                    <p>
+                        Strong foundations across English, mathematics,
+                        science, social studies, and the creative arts.
+                    </p>
+                </li>
+                <li>
+                    <strong>Secondary</strong>
+                    <p>
+                        Subject depth, examination preparation, leadership,
+                        and guidance for the next stage of education.
+                    </p>
+                </li>
+            </ol>
+        </section>
+
+        <section class="page-section split-callout">
+            <div>
+                <h3>Our teachers</h3>
+                <p>
+                    Our staff are qualified, experienced, and committed to
+                    knowing each learner well. Regular assessment and feedback
+                    keep teaching focused on what each child needs next.
+                </p>
+            </div>
+            <div>
+                <h3>Our families</h3>
+                <p>
+                    Parents are partners. Through the portal, families can
+                    follow results, attendance, announcements, and fees, and
+                    contact the school office whenever they need to.
+                </p>
+            </div>
+        </section>
+
+        <section class="page-cta">
+            <h3>Come and see us</h3>
+            <p>Arrange a visit or speak with the school office about admissions.</p>
+            <a href="{{ url_for('contact') }}" class="btn-primary">Contact the school</a>
+        </section>
+    </main>
+{% endblock %}

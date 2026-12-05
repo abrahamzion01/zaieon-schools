@@ -388,6 +388,67 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/about")
+def about():
+    return render_template("about.html")
+
+
+@app.route("/academics")
+def academics():
+    return render_template("academics.html")
+
+
+@app.route("/gallery")
+def gallery():
+    return render_template("gallery.html")
+
+
+@app.route("/news")
+def news():
+    """Public school news drawn from announcements meant for everyone."""
+    database.initialize_database()
+    announcements = []
+    schools = database.get_schools()
+    if schools:
+        announcements = database.get_announcements(
+            schools[0]["id"], "everyone", limit=20
+        )
+    return render_template("news.html", announcements=announcements)
+
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    """Public contact form; messages arrive in the admin feedback inbox."""
+    database.initialize_database()
+    if request.method == "POST":
+        subject = (request.form.get("subject") or "").strip()[:150]
+        message = (request.form.get("message") or "").strip()
+        if not message:
+            flash("Enter a message before sending.")
+            return render_template("contact.html")
+        summary = message
+        if subject:
+            summary = f"[Website contact] {subject}\n\n{message}"
+        try:
+            database.save_feedback(
+                request.form.get("name", ""),
+                request.form.get("email", ""),
+                "General Feedback",
+                None,
+                summary[:4000],
+            )
+        except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+            flash(str(error) or "Your message could not be sent.")
+        else:
+            flash(
+                "Thank you for contacting us. The school office will reply "
+                "within one working day.",
+                "success",
+            )
+            return redirect(url_for("contact"))
+    return render_template("contact.html")
+
+
 @app.route("/healthz")
 def healthz():
     """Lightweight readiness probe for load balancers and platforms."""

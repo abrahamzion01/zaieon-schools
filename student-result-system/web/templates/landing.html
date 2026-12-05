@@ -1,18 +1,54 @@
 {% extends "base.html" %}
 
 {% block body %}
-    <header>
-        <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
-             alt="ZAIEON Schools Logo">
-        <h1>ZAIEON Schools</h1>
-        <p>{% block tagline %}Learn • Achieve • Excel.{% endblock %}</p>
+    <header class="public-header">
+        <a class="public-brand" href="{{ url_for('home') }}">
+            <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
+                 alt="ZAIEON Schools Logo">
+            <span class="public-brand-text">
+                <h1>ZAIEON Schools</h1>
+                <p class="public-tagline">{% block tagline %}Learn • Achieve • Excel.{% endblock %}</p>
+            </span>
+        </a>
+
+        {% include "_public_nav.html" %}
     </header>
 
     {% block landing_content %}{% endblock %}
 
-    <footer>
-        <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
-        <p>Powered by ZAIEON Technologies</p>
+    <footer class="public-footer">
+        <div class="public-footer-grid">
+            <div>
+                <h3>ZAIEON Schools</h3>
+                <p>
+                    A caring school community committed to academic excellence,
+                    strong character, and confident young people ready for the
+                    future.
+                </p>
+            </div>
+            <div>
+                <h3>Explore</h3>
+                <ul>
+                    <li><a href="{{ url_for('about') }}">About the school</a></li>
+                    <li><a href="{{ url_for('academics') }}">Academics</a></li>
+                    <li><a href="{{ url_for('gallery') }}">Photo gallery</a></li>
+                    <li><a href="{{ url_for('news') }}">News and events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Families</h3>
+                <ul>
+                    <li><a href="{{ url_for('apply_for_admission') }}">Admissions</a></li>
+                    <li><a href="{{ url_for('login') }}">Parent and student portal</a></li>
+                    <li><a href="{{ url_for('contact') }}">Contact the office</a></li>
+                    <li><a href="{{ url_for('feedback') }}">Share feedback</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="public-footer-bottom">
+            <p>&copy; 2026 ZAIEON Schools. All rights reserved.</p>
+            <p>Powered by ZAIEON Technologies</p>
+        </div>
     </footer>
 
     {% include "_password_toggle.html" %}

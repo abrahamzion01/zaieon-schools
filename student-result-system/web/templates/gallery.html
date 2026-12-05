@@ -1,0 +1,55 @@
+{% extends "landing.html" %}
+
+{% block title %}Gallery | ZAIEON Schools{% endblock %}
+
+{% block landing_content %}
+    <main class="public-page">
+        <section class="page-banner">
+            <span class="eyebrow">Gallery</span>
+            <h2>Life at ZAIEON Schools</h2>
+            <p>
+                A glimpse of the learning, play, and community that fill our
+                school days. More photographs are added throughout the year.
+            </p>
+        </section>
+
+        <section class="page-section">
+            <div class="gallery-grid">
+                <figure class="gallery-tile tile-one">
+                    <span>Classroom learning</span>
+                </figure>
+                <figure class="gallery-tile tile-two">
+                    <span>Science and discovery</span>
+                </figure>
+                <figure class="gallery-tile tile-three">
+                    <span>Reading corner</span>
+                </figure>
+                <figure class="gallery-tile tile-four">
+                    <span>Sports day</span>
+                </figure>
+                <figure class="gallery-tile tile-five">
+                    <span>Music and drama</span>
+                </figure>
+                <figure class="gallery-tile tile-six">
+                    <span>Prize giving</span>
+                </figure>
+                <figure class="gallery-tile tile-seven">
+                    <span>Art and making</span>
+                </figure>
+                <figure class="gallery-tile tile-eight">
+                    <span>Community events</span>
+                </figure>
+            </div>
+            <p class="gallery-note">
+                Photographs of pupils are shared only with the school
+                community and with parental permission.
+            </p>
+        </section>
+
+        <section class="page-cta">
+            <h3>Visit us in person</h3>
+            <p>The best way to see the school is to come and meet us.</p>
+            <a href="{{ url_for('contact') }}" class="btn-primary">Arrange a visit</a>
+        </section>
+    </main>
+{% endblock %}
