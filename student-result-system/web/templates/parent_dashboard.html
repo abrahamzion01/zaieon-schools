@@ -94,19 +94,25 @@
                         <tr>
                             <th>Term</th>
                             <th>Class</th>
-                            <th>Subject</th>
-                            <th>Score</th>
+                            <th>Subjects</th>
+                            <th>Total</th>
+                            <th>Average</th>
                             <th>Grade</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for result in child_portal.term_results %}
                             <tr>
-                                <td>{{ result.term_name }}</td>
+                                <td>{{ result.academic_year_name }} · {{ result.term_name }}</td>
                                 <td>{{ result.class_name }}</td>
-                                <td>{{ result.subject }}</td>
-                                <td>{{ '%.1f%%'|format(result.average) }}</td>
+                                <td>{{ result.subjects|length }}</td>
+                                <td>{{ '%g'|format(result.total) }}</td>
+                                <td>{{ '%.2f%%'|format(result.average) }}</td>
                                 <td><strong>{{ result.grade }}</strong></td>
+                                <td>
+                                    <a class="inline-action" href="{{ url_for('report_card', student_id=child_portal.student.student_id, term_id=result.term_id) }}">Report card</a>
+                                </td>
                             </tr>
                         {% endfor %}
                     </tbody>

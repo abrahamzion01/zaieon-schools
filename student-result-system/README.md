@@ -29,6 +29,7 @@ The project is being developed with a focus on simplifying school administration
 - Public admission applications reviewed and approved by administrators, with automatic student account and enrollment creation.
 - Public community feedback (anonymous or named) with an administrator-only inbox.
 - Parent portal: administrators create parent accounts, link them to students, and parents view their children's results and attendance.
+- Printable term report cards with subject scores, grades, class position, attendance summary, and teacher/head-teacher remarks, available to administrators, class teachers, students, and linked parents.
 
 ## School Structure
 
@@ -80,7 +81,9 @@ academic year. SQLite is the single source of truth for both the web
 application and the desktop client, which share the same `database.py`
 data layer through `gui_data.py`. Results are stored in SQLite per student
 enrollment and academic term; result entry is limited to students enrolled in
-the school's current academic year.
+the school's current academic year. Report-card remarks are stored per
+enrollment and term, and class position is computed from the term averages of
+every active student in the same class.
 
 Existing `students.json` records and legacy attendance and teacher-class tables
 are preserved. The admin can review and import legacy JSON students by assigning

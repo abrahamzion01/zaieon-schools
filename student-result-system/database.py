@@ -369,6 +369,25 @@ def initialize_database():
         )
     """)
 
+    # Teacher and head-teacher remarks printed on term report cards.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS report_card_remarks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER NOT NULL,
+            enrollment_id INTEGER NOT NULL,
+            term_id INTEGER NOT NULL,
+            teacher_comment TEXT NOT NULL DEFAULT '',
+            head_comment TEXT NOT NULL DEFAULT '',
+            updated_by INTEGER,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (enrollment_id, term_id),
+            FOREIGN KEY (school_id, enrollment_id)
+                REFERENCES enrollments(school_id, id) ON DELETE CASCADE,
+            FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE,
+            FOREIGN KEY (updated_by) REFERENCES users(id)
+        )
+    """)
+
     _upgrade_role_constraints(connection)
 
     connection.commit()
@@ -1420,6 +1439,7 @@ def get_results_for_term(school_id, academic_year_id, term_id,
     with _connection_scope() as connection:
         rows = connection.execute("""
             SELECT enrollments.id AS enrollment_id,
+                   students.id AS student_id,
                    students.full_name AS name,
                    students.registration_number AS reg_no,
                    school_classes.id AS class_id,
@@ -1813,6 +1833,8 @@ def get_student_portal_context(user_id):
         for row in result_rows:
             key = (row["academic_year_id"], row["term_id"])
             entry = term_map.setdefault(key, {
+                "academic_year_id": row["academic_year_id"],
+                "term_id": row["term_id"],
                 "academic_year_name": row["academic_year_name"],
                 "term_name": row["term_name"],
                 "class_name": row["class_name"],
@@ -2206,6 +2228,205 @@ def unlink_parent_from_student(school_id, parent_user_id, student_id):
             DELETE FROM parent_students
             WHERE parent_user_id = ? AND student_id = ?
         """, (parent_user_id, student_id))
+
+
+def parent_can_view_student(parent_user_id, student_id):
+    """Return True when the student is linked to this parent account."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT 1 FROM parent_students
+            WHERE parent_user_id = ? AND student_id = ?
+        """, (parent_user_id, student_id)).fetchone() is not None
+
+
+def student_belongs_to_user(school_id, student_id, user_id):
+    """Return True when the student profile belongs to this user account."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT 1 FROM students
+            WHERE id = ? AND school_id = ? AND user_id = ? AND is_active = 1
+        """, (student_id, school_id, user_id)).fetchone() is not None
+
+
+def get_report_card_terms(school_id, student_id):
+    """Return the terms that have a report-card context for a student."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT DISTINCT academic_years.id AS academic_year_id,
+                   academic_years.name AS academic_year_name,
+                   terms.id, terms.name, terms.sequence
+            FROM enrollments
+            JOIN academic_years
+              ON academic_years.id = enrollments.academic_year_id
+             AND academic_years.school_id = enrollments.school_id
+            JOIN terms ON terms.academic_year_id = enrollments.academic_year_id
+            WHERE enrollments.school_id = ?
+              AND enrollments.student_id = ?
+              AND enrollments.status != 'withdrawn'
+            ORDER BY academic_years.start_date DESC, terms.sequence DESC
+        """, (school_id, student_id)).fetchall()
+
+
+def get_report_card(school_id, student_id, term_id):
+    """Return everything needed to render a student's term report card."""
+
+    with _connection_scope() as connection:
+        context = connection.execute("""
+            SELECT students.id AS student_id,
+                   students.full_name AS name,
+                   students.registration_number AS reg_no,
+                   schools.name AS school_name,
+                   schools.code AS school_code,
+                   school_classes.id AS class_id,
+                   school_classes.name AS class_name,
+                   academic_years.id AS academic_year_id,
+                   academic_years.name AS academic_year_name,
+                   terms.id AS term_id,
+                   terms.name AS term_name,
+                   terms.start_date,
+                   terms.end_date,
+                   enrollments.id AS enrollment_id
+            FROM enrollments
+            JOIN students
+              ON students.id = enrollments.student_id
+             AND students.school_id = enrollments.school_id
+            JOIN schools ON schools.id = enrollments.school_id
+            JOIN school_classes
+              ON school_classes.id = enrollments.class_id
+             AND school_classes.school_id = enrollments.school_id
+            JOIN academic_years
+              ON academic_years.id = enrollments.academic_year_id
+             AND academic_years.school_id = enrollments.school_id
+            JOIN terms
+              ON terms.id = ?
+             AND terms.academic_year_id = enrollments.academic_year_id
+            WHERE enrollments.school_id = ?
+              AND enrollments.student_id = ?
+              AND enrollments.status != 'withdrawn'
+              AND students.is_active = 1
+            ORDER BY enrollments.id DESC
+            LIMIT 1
+        """, (term_id, school_id, student_id)).fetchone()
+
+        if context is None:
+            return None
+
+        card = dict(context)
+        subject_rows = connection.execute("""
+            SELECT subject, score
+            FROM student_results
+            WHERE enrollment_id = ? AND term_id = ?
+            ORDER BY subject COLLATE NOCASE
+        """, (card["enrollment_id"], term_id)).fetchall()
+        card["subjects"] = [dict(row) for row in subject_rows]
+        for subject in card["subjects"]:
+            subject["grade"] = calculate_grade(subject["score"])
+        scores = [row["score"] for row in subject_rows]
+        card["total"] = sum(scores) if scores else None
+        card["average"] = (
+            round(sum(scores) / len(scores), 2) if scores else None
+        )
+        card["grade"] = (
+            calculate_grade(card["average"])
+            if card["average"] is not None else None
+        )
+
+        # Rank every student in the same class and term by term average.
+        peer_rows = connection.execute("""
+            SELECT enrollments.id AS enrollment_id,
+                   AVG(student_results.score) AS average
+            FROM enrollments
+            JOIN student_results
+              ON student_results.enrollment_id = enrollments.id
+             AND student_results.term_id = ?
+            WHERE enrollments.school_id = ?
+              AND enrollments.academic_year_id = ?
+              AND enrollments.class_id = ?
+              AND enrollments.status = 'active'
+            GROUP BY enrollments.id
+        """, (
+            term_id, school_id, card["academic_year_id"], card["class_id"],
+        )).fetchall()
+
+        averages = [row["average"] for row in peer_rows]
+        card["class_size"] = len(averages)
+        if card["average"] is None or not averages:
+            card["position"] = None
+        else:
+            card["position"] = 1 + sum(
+                1 for average in averages
+                if average > card["average"] + 1e-9
+            )
+
+        attendance_row = connection.execute("""
+            SELECT COUNT(id) AS marked_days,
+                   COALESCE(SUM(status = 'Present'), 0) AS present,
+                   COALESCE(SUM(status = 'Absent'), 0) AS absent,
+                   COALESCE(SUM(status = 'Late'), 0) AS late
+            FROM attendance_records
+            WHERE school_id = ?
+              AND enrollment_id = ?
+              AND attendance_date BETWEEN ? AND ?
+        """, (
+            school_id, card["enrollment_id"],
+            card["start_date"], card["end_date"],
+        )).fetchone()
+
+        marked_days = attendance_row["marked_days"]
+        card["attendance"] = {
+            "marked_days": marked_days,
+            "present": attendance_row["present"],
+            "absent": attendance_row["absent"],
+            "late": attendance_row["late"],
+            "rate": (
+                round(attendance_row["present"] * 100 / marked_days, 1)
+                if marked_days else None
+            ),
+        }
+
+        remarks = connection.execute("""
+            SELECT teacher_comment, head_comment
+            FROM report_card_remarks
+            WHERE enrollment_id = ? AND term_id = ?
+        """, (card["enrollment_id"], term_id)).fetchone()
+        card["teacher_comment"] = (
+            remarks["teacher_comment"] if remarks else ""
+        )
+        card["head_comment"] = remarks["head_comment"] if remarks else ""
+
+    return card
+
+
+def save_report_card_remarks(school_id, enrollment_id, term_id,
+                             teacher_comment, head_comment, updated_by):
+    """Create or update the remarks printed on a term report card."""
+    teacher_comment = (teacher_comment or "").strip()
+    head_comment = (head_comment or "").strip()
+    if len(teacher_comment) > 2000 or len(head_comment) > 2000:
+        raise ValueError("Keep each comment under 2000 characters.")
+
+    with _connection_scope() as connection:
+        enrollment = connection.execute("""
+            SELECT 1 FROM enrollments
+            WHERE id = ? AND school_id = ?
+        """, (enrollment_id, school_id)).fetchone()
+        if enrollment is None:
+            raise ValueError("That report card could not be found.")
+
+        connection.execute("""
+            INSERT INTO report_card_remarks
+                (school_id, enrollment_id, term_id,
+                 teacher_comment, head_comment, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(enrollment_id, term_id) DO UPDATE SET
+                teacher_comment = excluded.teacher_comment,
+                head_comment = excluded.head_comment,
+                updated_by = excluded.updated_by,
+                updated_at = CURRENT_TIMESTAMP
+        """, (
+            school_id, enrollment_id, term_id,
+            teacher_comment, head_comment, updated_by,
+        ))
 
 
 if __name__ == "__main__":
