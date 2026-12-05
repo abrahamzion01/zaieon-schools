@@ -9,7 +9,7 @@ from database import get_connection, initialize_database
 
 
 # Allowed account types
-VALID_ROLES = ("student", "teacher", "admin")
+VALID_ROLES = ("student", "teacher", "admin", "parent")
 
 # Password hashing settings
 ITERATIONS = 600_000
@@ -298,6 +298,18 @@ def _reset_application_to_pending(application_id):
             WHERE id = ?
         """, (application_id,))
         connection.commit()
+    finally:
+        connection.close()
+
+
+def get_user_id(username):
+    """Return a user's id by username, or None when unknown."""
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT id FROM users WHERE username = ?", ((username or "").strip(),)
+        ).fetchone()
+        return row["id"] if row else None
     finally:
         connection.close()
 

@@ -28,6 +28,7 @@ The project is being developed with a focus on simplifying school administration
 - Persistent data storage.
 - Public admission applications reviewed and approved by administrators, with automatic student account and enrollment creation.
 - Public community feedback (anonymous or named) with an administrator-only inbox.
+- Parent portal: administrators create parent accounts, link them to students, and parents view their children's results and attendance.
 
 ## School Structure
 
@@ -52,6 +53,9 @@ The system supports the Nigerian school structure from nursery through senior se
 
 **Student**
 - Access personal academic information and relevant school records.
+
+**Parent**
+- View linked children's results, grades, and attendance summaries.
 
 ## Technologies
 

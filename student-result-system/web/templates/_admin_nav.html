@@ -11,6 +11,7 @@
     <a href="{{ url_for('attendance_report') }}" class="nav-link {{ 'active' if active_page == 'attendance_report' else '' }}"><span>▤</span> Attendance Report</a>
     <a href="{{ url_for('manage_teachers') }}" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}"><span>♧</span> Teachers</a>
     <a href="{{ url_for('manage_applications') }}" class="nav-link {{ 'active' if active_page == 'applications' else '' }}"><span>✎</span> Admissions</a>
+    <a href="{{ url_for('manage_parents') }}" class="nav-link {{ 'active' if active_page == 'parents' else '' }}"><span>⚤</span> Parents</a>
     <a href="{{ url_for('feedback_inbox') }}" class="nav-link {{ 'active' if active_page == 'feedback' else '' }}"><span>✉</span> Feedback</a>
     <a href="{{ url_for('change_password') }}" class="nav-link {{ 'active' if active_page == 'password' else '' }}"><span>⚙</span> Change Password</a>
 </nav>
