@@ -99,7 +99,7 @@
                                     <td>{{ student.total if student.total is not none else '—' }}</td>
                                     <td>{{ student.average|round(2) if student.average is not none else '—' }}</td>
                                     <td>{{ student.grade if student.grade else '—' }}</td>
-                                    <td><a class="inline-action" href="{{ url_for('teacher_results', class_id=selected_class_id, term_id=selected_term_id, selected=student.reg_no) }}">Edit scores</a></td>
+                                    <td><a class="inline-action" href="{{ url_for('teacher_results', class_id=selected_class_id, term_id=selected_term_id, selected=student.reg_no) }}">Edit scores</a> · <a class="inline-action" href="{{ url_for('report_card', student_id=student.student_id, term_id=selected_term_id) }}">Report card</a></td>
                                 </tr>
                             {% else %}
                                 <tr><td colspan="6" class="empty-state">No results to show for this class and term.</td></tr>

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Card — {{ card.name }} | ZAIEON Schools</title>
+    <style>
+        :root {
+            --ink: #0f2b46;
+            --muted: #5b6b7c;
+            --line: #c9d4df;
+            --soft: #f2f6fa;
+            --accent: #1f6feb;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 2rem 1rem 3rem;
+            background: #e9eef4;
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            font-size: 14px;
+            line-height: 1.45;
+        }
+
+        .toolbar {
+            max-width: 820px;
+            margin: 0 auto 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .toolbar a,
+        .toolbar button {
+            font: inherit;
+            border: 0;
+            border-radius: 6px;
+            padding: 0.55rem 1rem;
+            cursor: pointer;
+            text-decoration: none;
+            background: #fff;
+            color: var(--ink);
+            box-shadow: 0 1px 3px rgba(15, 43, 70, 0.15);
+        }
+
+        .toolbar .primary {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .flash-stack {
+            max-width: 820px;
+            margin: 0 auto 1rem;
+            display: grid;
+            gap: 0.5rem;
+        }
+
+        .flash {
+            padding: 0.6rem 0.9rem;
+            border-radius: 6px;
+            background: #fdecea;
+            color: #8a1f11;
+            border: 1px solid #f5c6c0;
+        }
+
+        .flash.success {
+            background: #e7f6ec;
+            color: #146c2e;
+            border-color: #b7e2c5;
+        }
+
+        .term-form {
+            display: flex;
+            gap: 0.4rem;
+            align-items: center;
+            background: #fff;
+            border-radius: 6px;
+            padding: 0.3rem 0.4rem 0.3rem 0.75rem;
+            box-shadow: 0 1px 3px rgba(15, 43, 70, 0.15);
+        }
+
+        .term-form label { color: var(--muted); font-size: 0.85rem; }
+        .term-form select { font: inherit; padding: 0.3rem; }
+
+        .sheet {
+            max-width: 820px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 2rem 2.25rem 1.75rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(15, 43, 70, 0.18);
+        }
+
+        .sheet-header {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            border-bottom: 3px double var(--ink);
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .sheet-header img { width: 64px; height: 64px; object-fit: contain; }
+
+        .school-name {
+            margin: 0;
+            font-size: 1.45rem;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+
+        .school-code { margin: 0.15rem 0 0; color: var(--muted); font-size: 0.8rem; }
+
+        .card-title {
+            margin: 0.25rem 0 0;
+            font-size: 0.85rem;
+            letter-spacing: 0.22em;
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.45rem 1.5rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .meta-grid div {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.5rem;
+            border-bottom: 1px dotted var(--line);
+            padding-bottom: 0.2rem;
+        }
+
+        .meta-grid dt { color: var(--muted); }
+        .meta-grid dd { margin: 0; font-weight: 600; text-align: right; }
+
+        table.subjects {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1rem;
+        }
+
+        table.subjects th,
+        table.subjects td {
+            border: 1px solid var(--line);
+            padding: 0.4rem 0.55rem;
+            text-align: left;
+        }
+
+        table.subjects th {
+            background: var(--soft);
+            font-size: 0.75rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        table.subjects td.num,
+        table.subjects th.num { text-align: right; }
+
+        table.subjects tbody tr:nth-child(even) { background: #fbfdff; }
+
+        .summary-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.6rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .summary-box {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0.55rem 0.7rem;
+            background: var(--soft);
+        }
+
+        .summary-box span {
+            display: block;
+            font-size: 0.68rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .summary-box strong { font-size: 1.05rem; }
+
+        .attendance-line {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem 1.4rem;
+            padding: 0.55rem 0.75rem;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: var(--soft);
+            margin-bottom: 1.1rem;
+            font-size: 0.88rem;
+        }
+
+        .attendance-line b { color: var(--ink); }
+
+        .remarks-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.4rem;
+        }
+
+        .remark {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0.65rem 0.8rem;
+            min-height: 84px;
+        }
+
+        .remark h3 {
+            margin: 0 0 0.35rem;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--muted);
+        }
+
+        .remark p { margin: 0; }
+        .remark .blank { color: #9aa8b6; font-style: italic; }
+
+        .signatures {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2.2rem;
+        }
+
+        .signature { border-top: 1px solid var(--ink); padding-top: 0.3rem; font-size: 0.78rem; color: var(--muted); }
+
+        .footnote {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 0.72rem;
+            border-top: 1px solid var(--line);
+            padding-top: 0.5rem;
+        }
+
+        .remarks-editor {
+            max-width: 820px;
+            margin: 1.25rem auto 0;
+            background: #fff;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            box-shadow: 0 10px 30px rgba(15, 43, 70, 0.12);
+        }
+
+        .remarks-editor h2 { margin: 0 0 0.75rem; font-size: 1rem; }
+
+        .remarks-editor .field { margin-bottom: 0.75rem; }
+
+        .remarks-editor label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .remarks-editor textarea {
+            width: 100%;
+            min-height: 64px;
+            font: inherit;
+            padding: 0.5rem;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            resize: vertical;
+        }
+
+        .remarks-editor button {
+            font: inherit;
+            border: 0;
+            border-radius: 6px;
+            padding: 0.55rem 1.1rem;
+            background: var(--accent);
+            color: #fff;
+            cursor: pointer;
+        }
+
+        @media (max-width: 640px) {
+            body { padding: 0.75rem 0.4rem 2rem; }
+            .sheet { padding: 1.25rem 1rem; }
+            .meta-grid { grid-template-columns: 1fr 1fr; }
+            .summary-row { grid-template-columns: 1fr 1fr; }
+            .remarks-grid { grid-template-columns: 1fr; }
+        }
+
+        @media print {
+            body { background: #fff; padding: 0; font-size: 12px; }
+            .toolbar, .remarks-editor, .flash-stack { display: none !important; }
+            .sheet {
+                max-width: none;
+                margin: 0;
+                padding: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            .summary-box, .attendance-line, table.subjects tbody tr:nth-child(even) {
+                background: #fff !important;
+            }
+            @page { size: A4; margin: 14mm; }
+        }
+    </style>
+</head>
+<body>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-stack">
+                {% for category, message in messages %}
+                    <div class="flash {{ 'success' if category == 'success' else '' }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <div class="toolbar">
+        <a href="{{ back_url }}">&larr; Back</a>
+        <form class="term-form" method="get" action="{{ url_for('report_card') }}">
+            <input type="hidden" name="student_id" value="{{ card.student_id }}">
+            <label for="report-term">Term</label>
+            <select id="report-term" name="term_id" onchange="this.form.submit()">
+                {% for term in terms %}
+                    <option value="{{ term.id }}" {{ 'selected' if term.id == selected_term_id else '' }}>
+                        {{ term.academic_year_name }} — {{ term.name }}
+                    </option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit">View</button></noscript>
+        </form>
+        <button class="primary" type="button" onclick="window.print()">Print Report Card</button>
+    </div>
+
+    <div class="sheet">
+        <header class="sheet-header">
+            <img src="{{ url_for('static', filename='images/zaieon-schools-logo.png') }}"
+                 alt="{{ card.school_name }} logo">
+            <div>
+                <h1 class="school-name">{{ card.school_name }}</h1>
+                {% if card.school_code %}
+                    <p class="school-code">School Code: {{ card.school_code }}</p>
+                {% endif %}
+                <p class="card-title">TERM REPORT CARD</p>
+            </div>
+        </header>
+
+        <dl class="meta-grid">
+            <div><dt>Student</dt><dd>{{ card.name }}</dd></div>
+            <div><dt>Registration No.</dt><dd>{{ card.reg_no }}</dd></div>
+            <div><dt>Class</dt><dd>{{ card.class_name }}</dd></div>
+            <div><dt>Academic Year</dt><dd>{{ card.academic_year_name }}</dd></div>
+            <div><dt>Term</dt><dd>{{ card.term_name }}</dd></div>
+            <div>
+                <dt>Position</dt>
+                <dd>
+                    {% if card.position %}
+                        {{ card.position }} of {{ card.class_size }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+
+        <table class="subjects">
+            <thead>
+                <tr>
+                    <th style="width:2.5rem" class="num">S/N</th>
+                    <th>Subject</th>
+                    <th class="num" style="width:5rem">Score (%)</th>
+                    <th class="num" style="width:4.5rem">Grade</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for subject in card.subjects %}
+                    <tr>
+                        <td class="num">{{ loop.index }}</td>
+                        <td>{{ subject.subject }}</td>
+                        <td class="num">{{ '%g'|format(subject.score) }}</td>
+                        <td class="num"><strong>{{ subject.grade }}</strong></td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:#5b6b7c">
+                            No subject scores recorded for this term.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="summary-row">
+            <div class="summary-box">
+                <span>Total Score</span>
+                <strong>{{ '%g'|format(card.total) if card.total is not none else '—' }}</strong>
+            </div>
+            <div class="summary-box">
+                <span>Average</span>
+                <strong>{{ '%.2f%%'|format(card.average) if card.average is not none else '—' }}</strong>
+            </div>
+            <div class="summary-box">
+                <span>Overall Grade</span>
+                <strong>{{ card.grade or '—' }}</strong>
+            </div>
+            <div class="summary-box">
+                <span>Class Size</span>
+                <strong>{{ card.class_size }}</strong>
+            </div>
+        </div>
+
+        <div class="attendance-line">
+            <span>Attendance ({{ card.start_date }} to {{ card.end_date }}):</span>
+            <span>Days marked: <b>{{ card.attendance.marked_days }}</b></span>
+            <span>Present: <b>{{ card.attendance.present }}</b></span>
+            <span>Absent: <b>{{ card.attendance.absent }}</b></span>
+            <span>Late: <b>{{ card.attendance.late }}</b></span>
+            <span>Rate: <b>{{ '%.1f%%'|format(card.attendance.rate) if card.attendance.rate is not none else '—' }}</b></span>
+        </div>
+
+        <div class="remarks-grid">
+            <div class="remark">
+                <h3>Class Teacher's Remark</h3>
+                {% if card.teacher_comment %}
+                    <p>{{ card.teacher_comment }}</p>
+                {% else %}
+                    <p class="blank">No remark recorded.</p>
+                {% endif %}
+            </div>
+            <div class="remark">
+                <h3>Head Teacher's Remark</h3>
+                {% if card.head_comment %}
+                    <p>{{ card.head_comment }}</p>
+                {% else %}
+                    <p class="blank">No remark recorded.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="signatures">
+            <div class="signature">Class Teacher's Signature</div>
+            <div class="signature">Head Teacher's Signature &amp; Stamp</div>
+        </div>
+
+        <div class="footnote">
+            <span>Generated for {{ card.name }} — {{ card.class_name }}, {{ card.term_name }} {{ card.academic_year_name }}.</span>
+            <span>ZAIEON Schools</span>
+        </div>
+    </div>
+
+    {% if can_manage %}
+        <form class="remarks-editor" method="post" action="{{ url_for('report_card') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="student_id" value="{{ card.student_id }}">
+            <input type="hidden" name="term_id" value="{{ selected_term_id }}">
+            <h2>Edit remarks</h2>
+            <div class="field">
+                <label for="teacher-comment">Class teacher's remark</label>
+                <textarea id="teacher-comment" name="teacher_comment" maxlength="2000">{{ card.teacher_comment }}</textarea>
+            </div>
+            {% if session.get('role') == 'admin' %}
+                <div class="field">
+                    <label for="head-comment">Head teacher's remark</label>
+                    <textarea id="head-comment" name="head_comment" maxlength="2000">{{ card.head_comment }}</textarea>
+                </div>
+            {% else %}
+                <p style="font-size:0.78rem;color:#5b6b7c;margin:0 0 0.75rem">
+                    The head teacher's remark is managed by the school administrator.
+                </p>
+            {% endif %}
+            <button type="submit">Save Remarks</button>
+        </form>
+    {% endif %}
+
+</body>
+</html>

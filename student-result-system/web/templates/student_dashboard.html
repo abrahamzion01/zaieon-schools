@@ -111,6 +111,9 @@
                                 <span>Total: <strong>{{ '%g'|format(term.total) }}</strong></span>
                                 <span>Average: <strong>{{ '%.2f%%'|format(term.average) }}</strong></span>
                                 <span class="grade-badge">Grade {{ term.grade }}</span>
+                                {% if profile %}
+                                    <a class="inline-action" href="{{ url_for('report_card', student_id=profile.student_id, term_id=term.term_id) }}">Report card</a>
+                                {% endif %}
                             </div>
                         </div>
                         <div class="table-container">

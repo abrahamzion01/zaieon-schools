@@ -1011,6 +1011,126 @@ def manage_results():
     )
 
 
+@app.route("/results/report-card", methods=["GET", "POST"])
+def report_card():
+    """Render a printable term report card for an authorized viewer."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("must_change_password"):
+        return redirect(url_for("change_password"))
+
+    role = session.get("role")
+    values = request.values
+    try:
+        student_id = int(values.get("student_id", ""))
+    except (TypeError, ValueError):
+        flash("Choose a student to print a report card for.")
+        return redirect(url_for("dashboard"))
+
+    school_id = None
+    if role in {"admin", "teacher"}:
+        school_id = session.get("school_id")
+        if not school_id:
+            return redirect(url_for("dashboard"))
+    elif role == "student":
+        profile = database.get_student_portal_context(
+            session["user_id"]
+        )["profile"]
+        if profile is None or profile["student_id"] != student_id:
+            flash("You can only view your own report card.")
+            return redirect(url_for("dashboard"))
+        school_id = profile["school_id"]
+    elif role == "parent":
+        child = next(
+            (
+                child for child in database.get_parent_children(
+                    session["user_id"]
+                )
+                if child["student_id"] == student_id
+            ),
+            None,
+        )
+        if child is None:
+            flash("You can only view report cards for your linked children.")
+            return redirect(url_for("dashboard"))
+        school_id = child["school_id"]
+    else:
+        abort(403)
+
+    terms = database.get_report_card_terms(school_id, student_id)
+    if not terms:
+        flash("This student has no enrolled term to report on yet.")
+        return redirect(url_for("dashboard"))
+
+    try:
+        term_id = int(values.get("term_id", ""))
+    except (TypeError, ValueError):
+        term_id = None
+    if term_id not in {term["id"] for term in terms}:
+        term_id = terms[0]["id"]
+
+    card = database.get_report_card(school_id, student_id, term_id)
+    if card is None:
+        flash("That report card could not be found.")
+        return redirect(url_for("dashboard"))
+
+    if role == "teacher":
+        assignments = database.get_teacher_class_assignments(
+            school_id, card["academic_year_id"], session["user_id"]
+        )
+        if card["class_id"] not in {
+            assignment["class_id"] for assignment in assignments
+        }:
+            flash("You can only print report cards for your assigned classes.")
+            return redirect(url_for("dashboard"))
+
+    can_manage = role in {"admin", "teacher"}
+
+    if request.method == "POST" and can_manage:
+        head_comment = (
+            request.form.get("head_comment", "")
+            if role == "admin"
+            else card["head_comment"]
+        )
+        try:
+            database.save_report_card_remarks(
+                school_id,
+                card["enrollment_id"],
+                term_id,
+                request.form.get("teacher_comment", ""),
+                head_comment,
+                session["user_id"],
+            )
+        except ValueError as error:
+            flash(str(error))
+        else:
+            flash("Report card remarks saved.", "success")
+        return redirect(url_for(
+            "report_card", student_id=student_id, term_id=term_id
+        ))
+
+    if role == "admin":
+        back_url = url_for(
+            "manage_results", selected=card["reg_no"], term_id=term_id
+        )
+    elif role == "teacher":
+        back_url = url_for(
+            "teacher_results", class_id=card["class_id"], term_id=term_id,
+            selected=card["reg_no"],
+        )
+    else:
+        back_url = url_for("dashboard")
+
+    return render_template(
+        "report_card.html",
+        card=card,
+        terms=terms,
+        selected_term_id=term_id,
+        can_manage=can_manage,
+        back_url=back_url,
+    )
+
+
 @app.route("/subjects", methods=["GET", "POST"])
 @admin_required
 def manage_subjects():
