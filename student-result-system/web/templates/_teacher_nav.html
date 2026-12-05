@@ -3,5 +3,6 @@
     <a href="{{ url_for('teacher_results') }}" class="nav-link {{ 'active' if active_page == 'teacher_results' else '' }}"><span>▤</span> Enter Results</a>
     <a href="{{ url_for('attendance_overview') }}" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}"><span>◷</span> Daily Attendance</a>
     <a href="{{ url_for('attendance_report') }}" class="nav-link {{ 'active' if active_page == 'attendance_report' else '' }}"><span>▤</span> Attendance Report</a>
+    <a href="{{ url_for('announcement_board') }}" class="nav-link {{ 'active' if active_page == 'announcements' else '' }}"><span>◈</span> Announcements</a>
     <a href="{{ url_for('change_password') }}" class="nav-link {{ 'active' if active_page == 'password' else '' }}"><span>⚙</span> Change Password</a>
 </nav>

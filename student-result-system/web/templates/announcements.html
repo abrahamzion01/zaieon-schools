@@ -1,0 +1,71 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Announcements | ZAIEON Schools{% endblock %}
+
+{% block nav_label %}
+    {{ {'teacher': 'TEACHER MENU', 'student': 'STUDENT MENU', 'parent': 'PARENT MENU'}.get(session.get('role'), 'MAIN MENU') }}
+{% endblock %}
+{% block nav_items %}
+    {% set active_page = 'announcements' %}
+    {% if session.get('role') == 'teacher' %}
+        {% include "_teacher_nav.html" %}
+    {% elif session.get('role') == 'student' %}
+        {% include "_student_nav.html" %}
+    {% elif session.get('role') == 'parent' %}
+        {% include "_parent_nav.html" %}
+    {% else %}
+        {% include "_admin_nav.html" %}
+    {% endif %}
+{% endblock %}
+
+{% block profile_avatar %}{{ session.get('username', 'A')[:1]|upper }}{% endblock %}
+{% block profile_role %}
+    {{ {'teacher': 'Teacher', 'student': 'Student', 'parent': 'Parent'}.get(session.get('role'), 'Administrator') }}
+{% endblock %}
+
+{% block page_title %}Announcements{% endblock %}
+{% block page_subtitle %}
+    {% if school %}{{ school.school_name }} · school news and updates{% else %}School news and updates{% endif %}
+{% endblock %}
+
+{% block dashboard_content %}
+
+        <section class="dashboard-welcome">
+            <div>
+                <span class="welcome-label">SCHOOL ANNOUNCEMENTS</span>
+                <h2>News from the school office</h2>
+                <p>
+                    Messages published for your role appear here, newest first.
+                    {% if session.get('role') == 'admin' %}
+                        Use the management page to publish or remove announcements.
+                    {% endif %}
+                </p>
+            </div>
+            <div class="welcome-icon" aria-hidden="true">◈</div>
+        </section>
+
+        {% if session.get('role') == 'admin' %}
+            <p style="margin:1rem 0">
+                <a class="management-submit" href="{{ url_for('manage_announcements') }}">Manage Announcements</a>
+            </p>
+        {% endif %}
+
+        {% for announcement in announcements %}
+            <article class="management-panel" style="margin-top:1.25rem">
+                <div class="section-heading">
+                    <div>
+                        <h2>{{ announcement.title }}</h2>
+                        <p>
+                            {{ announcement.created_at }}
+                            {% if announcement.author %} · {{ announcement.author }}{% endif %}
+                        </p>
+                    </div>
+                    <span class="grade-badge">{{ audiences.get(announcement.audience, announcement.audience) }}</span>
+                </div>
+                <p style="white-space:pre-line;margin:0">{{ announcement.body }}</p>
+            </article>
+        {% else %}
+            <p class="management-empty">No announcements have been published for you yet.</p>
+        {% endfor %}
+
+{% endblock %}

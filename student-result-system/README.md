@@ -31,6 +31,8 @@ The project is being developed with a focus on simplifying school administration
 - Parent portal: administrators create parent accounts, link them to students, and parents view their children's results and attendance.
 - Printable term report cards with subject scores, grades, class position, attendance summary, and teacher/head-teacher remarks, available to administrators, class teachers, students, and linked parents.
 - Fees and payments: administrators set term fees per class or school-wide, record payments, and track balances; students and linked parents can view and print their fee statements.
+- School announcements published by administrators for everyone, teachers, students, or parents, with a role-filtered board for each audience.
+- Optional email notifications: applicants and feedback senders receive acknowledgements, and admission decisions are emailed when SMTP is configured.
 
 ## School Structure
 
@@ -48,6 +50,7 @@ The system supports the Nigerian school structure from nursery through senior se
 - Manage student records.
 - Manage teacher accounts and class assignments.
 - Set term fees and record payments.
+- Publish announcements.
 
 **Teacher**
 - Access assigned classes.
@@ -61,6 +64,8 @@ The system supports the Nigerian school structure from nursery through senior se
 **Parent**
 - View linked children's results, grades, and attendance summaries.
 - View and print linked children's fee statements and balances.
+
+All signed-in roles can read the announcements published for them.
 
 ## Technologies
 
@@ -89,7 +94,8 @@ the school's current academic year. Report-card remarks are stored per
 enrollment and term, and class position is computed from the term averages of
 every active student in the same class. Fee items are defined per term and
 optionally per class; payments are recorded against a student and term, and
-balances are derived from the two.
+balances are derived from the two. Announcements are school-scoped and carry an
+audience of everyone, teachers, students, or parents.
 
 Existing `students.json` records and legacy attendance and teacher-class tables
 are preserved. The admin can review and import legacy JSON students by assigning
@@ -203,6 +209,12 @@ The web application is configured through environment variables:
 | `ZAIEON_DATABASE_DIR` | project `database` | Directory holding `school.db` when the full path is not set. |
 | `ZAIEON_TRUST_PROXY` | off          | Trust one reverse-proxy hop (`X-Forwarded-*`) so HTTPS detection works. |
 | `ZAIEON_SECURE_COOKIES` | off       | Mark session cookies `Secure`; enable on HTTPS deployments. |
+| `ZAIEON_SMTP_HOST`  | unset         | SMTP server hostname; email notifications are sent only when this is set. |
+| `ZAIEON_SMTP_PORT`  | `587`         | SMTP port.                                       |
+| `ZAIEON_SMTP_USERNAME` | unset      | SMTP login username (optional).                  |
+| `ZAIEON_SMTP_PASSWORD` | unset      | SMTP login password (optional).                  |
+| `ZAIEON_SMTP_FROM`  | username or `no-reply@localhost` | Sender address.        |
+| `ZAIEON_SMTP_USE_TLS` | on          | Set to `0` to disable StartTLS.                  |
 
 Generate a persistent key and export it (do this once):
 
@@ -215,6 +227,15 @@ Enable debug mode only during local development:
 ```bash
 export ZAIEON_DEBUG=1
 ```
+
+### Email notifications
+
+Email is optional and disabled unless `ZAIEON_SMTP_HOST` is configured. When
+enabled, the app emails an acknowledgement for new admission applications and
+feedback, the issued student credentials when an application is approved, and
+a decision notice when it is declined. Messages are only sent when the sender
+left a valid email address; failures are logged and never block the request.
+Leaving SMTP unconfigured is supported — everything is skipped quietly.
 
 ## Production Deployment
 

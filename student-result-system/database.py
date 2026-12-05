@@ -462,6 +462,21 @@ def initialize_database():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER NOT NULL,
+            title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+            body TEXT NOT NULL CHECK (length(trim(body)) > 0),
+            audience TEXT NOT NULL DEFAULT 'everyone'
+                CHECK (audience IN ('everyone', 'teacher', 'student', 'parent')),
+            created_by INTEGER,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+            FOREIGN KEY (created_by) REFERENCES users(id)
+        )
+    """)
+
     _upgrade_role_constraints(connection)
 
     connection.commit()
@@ -2783,6 +2798,82 @@ def get_fee_payments(school_id, term_id, limit=100):
             ORDER BY fee_payments.paid_on DESC, fee_payments.id DESC
             LIMIT ?
         """, (school_id, term_id, limit)).fetchall()
+
+
+VALID_ANNOUNCEMENT_AUDIENCES = ("everyone", "teacher", "student", "parent")
+
+ANNOUNCEMENT_AUDIENCE_LABELS = {
+    "everyone": "Everyone",
+    "teacher": "Teachers",
+    "student": "Students",
+    "parent": "Parents",
+}
+
+
+def create_announcement(school_id, title, body, audience, created_by):
+    """Publish an announcement to a school audience."""
+    title = (title or "").strip()
+    body = (body or "").strip()
+    audience = (audience or "").strip()
+    if not title:
+        raise ValueError("Enter an announcement title.")
+    if len(title) > 150:
+        raise ValueError("Keep the title under 150 characters.")
+    if not body:
+        raise ValueError("Enter the announcement message.")
+    if len(body) > 5000:
+        raise ValueError("Keep the announcement under 5000 characters.")
+    if audience not in VALID_ANNOUNCEMENT_AUDIENCES:
+        raise ValueError("Choose a valid audience.")
+
+    with _connection_scope() as connection:
+        school = connection.execute(
+            "SELECT 1 FROM schools WHERE id = ?", (school_id,)
+        ).fetchone()
+        if school is None:
+            raise ValueError("Choose a valid school.")
+        cursor = connection.execute("""
+            INSERT INTO announcements (
+                school_id, title, body, audience, created_by
+            ) VALUES (?, ?, ?, ?, ?)
+        """, (school_id, title, body, audience, created_by))
+        return cursor.lastrowid
+
+
+def delete_announcement(school_id, announcement_id):
+    """Remove an announcement. Returns True when a row was deleted."""
+    with _connection_scope() as connection:
+        cursor = connection.execute("""
+            DELETE FROM announcements WHERE id = ? AND school_id = ?
+        """, (announcement_id, school_id))
+        return cursor.rowcount > 0
+
+
+def get_announcements(school_id, role=None, limit=None):
+    """Return announcements visible to a role, newest first.
+
+    ``role`` of ``None`` (administrators) sees every announcement. Other
+    roles see school-wide posts plus posts aimed at their own role.
+    """
+    query = """
+        SELECT announcements.id, announcements.title, announcements.body,
+               announcements.audience, announcements.created_at,
+               users.username AS author
+        FROM announcements
+        LEFT JOIN users ON users.id = announcements.created_by
+        WHERE announcements.school_id = ?
+    """
+    parameters = [school_id]
+    if role is not None:
+        query += " AND announcements.audience IN ('everyone', ?)"
+        parameters.append(role)
+    query += " ORDER BY announcements.created_at DESC, announcements.id DESC"
+    if limit is not None:
+        query += " LIMIT ?"
+        parameters.append(int(limit))
+
+    with _connection_scope() as connection:
+        return connection.execute(query, parameters).fetchall()
 
 
 if __name__ == "__main__":

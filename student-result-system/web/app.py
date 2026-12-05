@@ -23,6 +23,7 @@ import authentication
 import database
 import curriculum
 import main
+import notifications
 import secrets
 
 def _load_or_create_secret_key(key_file=None):
@@ -435,6 +436,10 @@ def feedback():
             "Thank you for your feedback. The school administration will "
             "review it.", "success",
         )
+        notifications.send_feedback_received(
+            request.form.get("email", ""),
+            request.form.get("name", ""),
+        )
         return redirect(url_for("feedback"))
     return render_template("feedback.html")
 
@@ -487,6 +492,15 @@ def apply_for_admission():
             return redirect(url_for(
                 "apply_for_admission", school_id=school_id
             ))
+        school_name = next(
+            (row["name"] for row in schools if row["id"] == school_id),
+            "the school",
+        )
+        notifications.send_admission_received(
+            request.form.get("guardian_email", ""),
+            school_name,
+            request.form.get("full_name", ""),
+        )
         flash(
             "Application received. The school office will review it and "
             "issue login credentials once it is approved.", "success",
@@ -530,6 +544,14 @@ def manage_applications():
                     flash(str(error))
                 else:
                     flash("Application declined.")
+                    if application and application["guardian_email"]:
+                        school_context = database.get_school_context(school_id)
+                        notifications.send_admission_declined(
+                            application["guardian_email"],
+                            (school_context["school_name"]
+                             if school_context else "the school"),
+                            application["full_name"],
+                        )
             elif action == "approve":
                 username = request.form.get("username", "").strip()
                 temporary_password = secrets.token_urlsafe(9)
@@ -547,6 +569,18 @@ def manage_applications():
                         "temporary_password": temporary_password,
                         "registration_number": outcome["registration_number"],
                     }
+                    if application and application["guardian_email"]:
+                        school_context = database.get_school_context(school_id)
+                        notifications.send_admission_approved(
+                            application["guardian_email"],
+                            (school_context["school_name"]
+                             if school_context else "the school"),
+                            application["full_name"],
+                            username,
+                            temporary_password,
+                            outcome["registration_number"],
+                            url_for("login", _external=True),
+                        )
             else:
                 flash("Choose a valid review action.")
 
@@ -1841,6 +1875,103 @@ def fee_statement():
         terms=terms,
         selected_term_id=term_id,
         back_url=back_url,
+    )
+
+
+@app.route("/announcements")
+def announcement_board():
+    """Show school announcements that apply to the signed-in role."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("must_change_password"):
+        return redirect(url_for("change_password"))
+
+    role = session.get("role")
+    if role not in {"admin", "teacher", "student", "parent"}:
+        abort(403)
+
+    if role in {"admin", "teacher"}:
+        school_ids = [session.get("school_id")]
+        if not school_ids[0]:
+            return redirect(url_for("dashboard"))
+        school_id = school_ids[0]
+        announcements = database.get_announcements(
+            school_id, None if role == "admin" else role
+        )
+    elif role == "student":
+        profile = database.get_student_portal_context(
+            session["user_id"]
+        )["profile"]
+        if profile is None:
+            flash("Your account is not linked to a school yet.")
+            return redirect(url_for("dashboard"))
+        school_id = profile["school_id"]
+        announcements = database.get_announcements(school_id, "student")
+    else:
+        children = database.get_parent_children(session["user_id"])
+        if not children:
+            flash("No children are linked to your account yet.")
+            return redirect(url_for("dashboard"))
+        school_ids = sorted({child["school_id"] for child in children})
+        school_id = school_ids[0]
+        announcements = []
+        for child_school_id in school_ids:
+            announcements.extend(
+                database.get_announcements(child_school_id, "parent")
+            )
+        announcements.sort(
+            key=lambda row: (row["created_at"], row["id"]), reverse=True
+        )
+
+    return render_template(
+        "announcements.html",
+        announcements=announcements,
+        school=database.get_school_context(school_id),
+        audiences=database.ANNOUNCEMENT_AUDIENCE_LABELS,
+    )
+
+
+@app.route("/announcements/manage", methods=["GET", "POST"])
+@admin_required
+def manage_announcements():
+    """Publish and remove announcements for the school."""
+    school_id = session["school_id"]
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        try:
+            if action == "create":
+                database.create_announcement(
+                    school_id,
+                    request.form.get("title", ""),
+                    request.form.get("body", ""),
+                    request.form.get("audience", ""),
+                    session["user_id"],
+                )
+                flash("Announcement published.", "success")
+            elif action == "delete":
+                announcement_id = int(
+                    request.form.get("announcement_id", "")
+                )
+                if database.delete_announcement(
+                    school_id, announcement_id
+                ):
+                    flash("Announcement removed.", "success")
+                else:
+                    flash("That announcement could not be found.")
+            else:
+                flash("Choose an announcement action.")
+        except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+            flash(str(error) or "Unable to update announcements.")
+        return redirect(url_for("manage_announcements"))
+
+    return render_template(
+        "admin_section.html",
+        page="announcements",
+        page_title="Announcements",
+        page_description="Publish news for staff, students, and parents.",
+        announcements=database.get_announcements(school_id),
+        audiences=database.ANNOUNCEMENT_AUDIENCE_LABELS,
     )
 
 
