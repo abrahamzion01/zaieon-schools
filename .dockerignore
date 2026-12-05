@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pdb
+student-result-system/database/*.db
+student-result-system/database/*.db-wal
+student-result-system/database/*.db-shm
+student-result-system/backups
+student-result-system/.zaieon_secret_key
+backups
+*.log

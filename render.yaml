@@ -1,0 +1,30 @@
+# Render blueprint for ZAIEON Schools.
+#
+# The SQLite database lives on a persistent disk so student records survive
+# deploys. SQLite needs a single writer, so keep the worker count low and use
+# threads for concurrency.
+services:
+  - type: web
+    name: zaieon-schools
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r student-result-system/requirements.txt
+    startCommand: >-
+      gunicorn --workers 2 --threads 4 --timeout 60
+      --bind 0.0.0.0:$PORT wsgi:application
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ZAIEON_TRUST_PROXY
+        value: "1"
+      - key: ZAIEON_SECURE_COOKIES
+        value: "1"
+      - key: ZAIEON_DATABASE_PATH
+        value: /var/data/school.db
+    disk:
+      name: zaieon-data
+      mountPath: /var/data
+      sizeGB: 1

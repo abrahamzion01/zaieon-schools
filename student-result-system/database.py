@@ -1,27 +1,58 @@
 
 import sqlite3
 import math
+import os
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date
 
-# Location of the database folder
-DATABASE_DIR = Path(__file__).parent / "database"
 
-# Location of the database file
-DATABASE_PATH = DATABASE_DIR / "school.db"
+def _database_location():
+    """Resolve the SQLite location, allowing deployed data volumes.
+
+    ``ZAIEON_DATABASE_PATH`` points directly at the database file (the
+    directory is created automatically). ``ZAIEON_DATABASE_DIR`` points at
+    a folder and keeps the default ``school.db`` filename inside it.
+    """
+    configured_path = os.environ.get("ZAIEON_DATABASE_PATH")
+    if configured_path:
+        path = Path(configured_path).expanduser()
+        return path.parent, path
+    configured_dir = os.environ.get("ZAIEON_DATABASE_DIR")
+    directory = (
+        Path(configured_dir).expanduser()
+        if configured_dir
+        else Path(__file__).parent / "database"
+    )
+    return directory, directory / "school.db"
+
+
+# Location of the database folder (overridable for deployments)
+DATABASE_DIR, DATABASE_PATH = _database_location()
 
 
 def get_connection():
-    DATABASE_DIR.mkdir(exist_ok=True)
+    DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
 
-    # Enable foreign-key enforcement
+    # Enable foreign-key enforcement and wait briefly for concurrent writers
+    # (SQLite allows a single writer, so deployments should keep workers low).
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 5000")
 
     return connection
+
+
+def check_health():
+    """Return True when the school database can be opened and queried."""
+    try:
+        with _connection_scope() as connection:
+            connection.execute("SELECT 1").fetchone()
+        return True
+    except (sqlite3.Error, OSError):
+        return False
 
 
 @contextmanager
