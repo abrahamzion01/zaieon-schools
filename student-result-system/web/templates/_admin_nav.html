@@ -9,6 +9,7 @@
     <a href="{{ url_for('promote_students') }}" class="nav-link {{ 'active' if active_page == 'promote_students' else '' }}"><span>⇧</span> Promote Students</a>
     <a href="{{ url_for('attendance_overview') }}" class="nav-link {{ 'active' if active_page == 'attendance' else '' }}"><span>◷</span> Daily Attendance</a>
     <a href="{{ url_for('attendance_report') }}" class="nav-link {{ 'active' if active_page == 'attendance_report' else '' }}"><span>▤</span> Attendance Report</a>
+    <a href="{{ url_for('manage_fees') }}" class="nav-link {{ 'active' if active_page == 'fees' else '' }}"><span>₦</span> Fees</a>
     <a href="{{ url_for('manage_teachers') }}" class="nav-link {{ 'active' if active_page == 'teachers' else '' }}"><span>♧</span> Teachers</a>
     <a href="{{ url_for('manage_applications') }}" class="nav-link {{ 'active' if active_page == 'applications' else '' }}"><span>✎</span> Admissions</a>
     <a href="{{ url_for('manage_parents') }}" class="nav-link {{ 'active' if active_page == 'parents' else '' }}"><span>⚤</span> Parents</a>

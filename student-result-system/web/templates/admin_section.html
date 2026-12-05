@@ -391,6 +391,201 @@
                 {% endif %}
             </section>
 
+        {% elif page == 'fees' %}
+            <section class="management-panel">
+                {% if terms %}
+                    {% set selected_term = terms|selectattr('id', 'equalto', selected_term_id)|first %}
+                    <h2>Fees — {{ selected_term.name }}</h2>
+                    <form class="management-form" method="get" action="{{ url_for('manage_fees') }}">
+                        <div class="form-field">
+                            <label for="fee-term">Academic term</label>
+                            <select id="fee-term" name="term_id" required>
+                                {% for term in terms %}
+                                    <option value="{{ term.id }}" {{ 'selected' if selected_term_id == term.id else '' }}>{{ term.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button class="management-submit" type="submit">View Term</button>
+                    </form>
+
+                    <div class="stats-grid" style="margin:1.25rem 0">
+                        <article class="stat-card">
+                            <div class="stat-icon results-icon">₦</div>
+                            <p>Total Charged</p>
+                            <h3>₦{{ '{:,.2f}'.format(totals.charged) }}</h3>
+                            <span>All students this term</span>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-icon students-icon">✓</div>
+                            <p>Collected</p>
+                            <h3>₦{{ '{:,.2f}'.format(totals.paid) }}</h3>
+                            <span>Payments recorded</span>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-icon attendance-icon">⌛</div>
+                            <p>Outstanding</p>
+                            <h3>₦{{ '{:,.2f}'.format(totals.balance) }}</h3>
+                            <span>Still owed</span>
+                        </article>
+                    </div>
+                {% else %}
+                    <h2>Set up an academic term</h2>
+                    <p>Add the term dates for the current academic year before setting fees.</p>
+                    <a class="inline-action" href="{{ url_for('manage_terms') }}">Set Up Terms</a>
+                {% endif %}
+            </section>
+
+            {% if terms %}
+            <section class="management-panel">
+                <h2>Add a fee item</h2>
+                <p>Leave the class empty to charge every class in the school.</p>
+                <form class="management-form" method="post" action="{{ url_for('manage_fees') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="add_item">
+                    <input type="hidden" name="term_id" value="{{ selected_term_id }}">
+                    <div class="form-field">
+                        <label for="fee-class">Class</label>
+                        <select id="fee-class" name="class_id">
+                            <option value="">All classes</option>
+                            {% for school_class in classes %}
+                                <option value="{{ school_class.id }}">{{ school_class.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="fee-name">Fee name</label>
+                        <input id="fee-name" type="text" name="name" maxlength="120" required placeholder="Tuition, Bus, Uniform...">
+                    </div>
+                    <div class="form-field">
+                        <label for="fee-amount">Amount (₦)</label>
+                        <input id="fee-amount" type="number" name="amount" min="0" step="0.01" required>
+                    </div>
+                    <button class="management-submit" type="submit">Add Fee</button>
+                </form>
+
+                <h2>Fee items for {{ selected_term.name }}</h2>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Fee</th><th>Applies To</th><th>Amount</th><th></th></tr></thead>
+                        <tbody>
+                            {% for item in items %}
+                                <tr>
+                                    <td>{{ item.name }}</td>
+                                    <td>{{ item.class_name or 'All classes' }}</td>
+                                    <td>₦{{ '{:,.2f}'.format(item.amount) }}</td>
+                                    <td>
+                                        <form method="post" action="{{ url_for('manage_fees') }}" style="display:inline">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="delete_item">
+                                            <input type="hidden" name="item_id" value="{{ item.id }}">
+                                            <input type="hidden" name="term_id" value="{{ selected_term_id }}">
+                                            <button class="inline-action" type="submit">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="4" class="empty-state">No fee items for this term yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="management-panel">
+                <h2>Record a payment</h2>
+                <form class="management-form" method="post" action="{{ url_for('manage_fees') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="record_payment">
+                    <input type="hidden" name="term_id" value="{{ selected_term_id }}">
+                    <div class="form-field">
+                        <label for="payment-student">Student</label>
+                        <select id="payment-student" name="student_id" required>
+                            <option value="">Select a student</option>
+                            {% for student in students %}
+                                <option value="{{ student.student_id }}">{{ student.name }} ({{ student.reg_no }}) — {{ student.class_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="payment-amount">Amount (₦)</label>
+                        <input id="payment-amount" type="number" name="amount" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="payment-method">Method</label>
+                        <select id="payment-method" name="method" required>
+                            {% for method in methods %}
+                                <option value="{{ method }}">{{ method }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="payment-reference">Reference</label>
+                        <input id="payment-reference" type="text" name="reference" maxlength="120" placeholder="Receipt or transfer reference">
+                    </div>
+                    <div class="form-field">
+                        <label for="payment-date">Payment date</label>
+                        <input id="payment-date" type="date" name="paid_on" value="{{ today }}" required>
+                    </div>
+                    <button class="management-submit" type="submit">Record Payment</button>
+                </form>
+            </section>
+
+            <section class="management-panel">
+                <h2>Balances for {{ selected_term.name }}</h2>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Student</th><th>Class</th><th>Charged</th><th>Paid</th><th>Balance</th><th></th></tr></thead>
+                        <tbody>
+                            {% for row in summary %}
+                                <tr>
+                                    <td>{{ row.name }}<br><small>{{ row.reg_no }}</small></td>
+                                    <td>{{ row.class_name }}</td>
+                                    <td>₦{{ '{:,.2f}'.format(row.total_charged) }}</td>
+                                    <td>₦{{ '{:,.2f}'.format(row.total_paid) }}</td>
+                                    <td><strong>₦{{ '{:,.2f}'.format(row.balance) }}</strong></td>
+                                    <td><a class="inline-action" href="{{ url_for('fee_statement', student_id=row.student_id, term_id=selected_term_id) }}">Statement</a></td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="6" class="empty-state">No students are enrolled in the current academic year yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="management-panel">
+                <h2>Recent payments — {{ selected_term.name }}</h2>
+                <div class="table-container">
+                    <table>
+                        <thead><tr><th>Date</th><th>Student</th><th>Amount</th><th>Method</th><th>Reference</th><th>Recorded By</th><th></th></tr></thead>
+                        <tbody>
+                            {% for payment in payments %}
+                                <tr>
+                                    <td>{{ payment.paid_on }}</td>
+                                    <td>{{ payment.student_name }}<br><small>{{ payment.reg_no }}</small></td>
+                                    <td>₦{{ '{:,.2f}'.format(payment.amount) }}</td>
+                                    <td>{{ payment.method }}</td>
+                                    <td>{{ payment.reference or '—' }}</td>
+                                    <td>{{ payment.recorded_by_name or '—' }}</td>
+                                    <td>
+                                        <form method="post" action="{{ url_for('manage_fees') }}" style="display:inline">
+                                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="delete_payment">
+                                            <input type="hidden" name="payment_id" value="{{ payment.id }}">
+                                            <input type="hidden" name="term_id" value="{{ selected_term_id }}">
+                                            <button class="inline-action" type="submit">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="7" class="empty-state">No payments recorded for this term yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% endif %}
+
         {% elif page == 'teachers' %}
             <section class="management-panel">
                 <h2>Carry assignments into {{ academic_year_name }}</h2>
