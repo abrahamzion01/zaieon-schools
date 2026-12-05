@@ -1,5 +1,6 @@
 
 import sqlite3
+import math
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date
@@ -385,6 +386,48 @@ def initialize_database():
                 REFERENCES enrollments(school_id, id) ON DELETE CASCADE,
             FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE,
             FOREIGN KEY (updated_by) REFERENCES users(id)
+        )
+    """)
+
+    # Fees charged per term and the payments recorded against them. A fee
+    # item with no class applies to every class in the school.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS fee_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER NOT NULL,
+            academic_year_id INTEGER NOT NULL,
+            term_id INTEGER NOT NULL,
+            class_id INTEGER,
+            name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+            amount REAL NOT NULL CHECK (amount >= 0),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+            FOREIGN KEY (academic_year_id)
+                REFERENCES academic_years(id) ON DELETE CASCADE,
+            FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE,
+            FOREIGN KEY (class_id) REFERENCES school_classes(id)
+                ON DELETE CASCADE
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS fee_payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            school_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            term_id INTEGER NOT NULL,
+            amount REAL NOT NULL CHECK (amount > 0),
+            method TEXT NOT NULL
+                CHECK (method IN ('Cash', 'Bank Transfer', 'POS', 'Cheque', 'Other')),
+            reference TEXT NOT NULL DEFAULT '',
+            paid_on TEXT NOT NULL,
+            recorded_by INTEGER,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+            FOREIGN KEY (student_id) REFERENCES students(id)
+                ON DELETE CASCADE,
+            FOREIGN KEY (term_id) REFERENCES terms(id) ON DELETE CASCADE,
+            FOREIGN KEY (recorded_by) REFERENCES users(id)
         )
     """)
 
@@ -2427,6 +2470,288 @@ def save_report_card_remarks(school_id, enrollment_id, term_id,
             school_id, enrollment_id, term_id,
             teacher_comment, head_comment, updated_by,
         ))
+
+
+VALID_FEE_METHODS = ("Cash", "Bank Transfer", "POS", "Cheque", "Other")
+
+
+def _parse_money(value, field_name="Amount", allow_zero=True):
+    try:
+        amount = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{field_name} must be a number.") from error
+    if not math.isfinite(amount):
+        raise ValueError(f"{field_name} must be a number.")
+    if amount < 0:
+        raise ValueError(f"{field_name} cannot be negative.")
+    if amount == 0 and not allow_zero:
+        raise ValueError(f"{field_name} must be greater than zero.")
+    return round(amount, 2)
+
+
+def create_fee_item(school_id, academic_year_id, term_id, class_id, name,
+                    amount):
+    """Add a fee charged to a class (or every class) for one term."""
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("Enter a fee name.")
+    if len(name) > 120:
+        raise ValueError("Keep the fee name under 120 characters.")
+    amount = _parse_money(amount, "Fee amount")
+    try:
+        term_id = int(term_id)
+    except (TypeError, ValueError) as error:
+        raise ValueError("Choose an academic term.") from error
+    class_id = int(class_id) if str(class_id or "").strip() else None
+
+    with _connection_scope() as connection:
+        term = connection.execute("""
+            SELECT 1
+            FROM terms
+            JOIN academic_years
+              ON academic_years.id = terms.academic_year_id
+            WHERE terms.id = ?
+              AND terms.academic_year_id = ?
+              AND academic_years.school_id = ?
+        """, (term_id, academic_year_id, school_id)).fetchone()
+        if term is None:
+            raise ValueError("Choose a term in the school's current academic year.")
+        if class_id is not None:
+            school_class = connection.execute("""
+                SELECT 1 FROM school_classes
+                WHERE id = ? AND school_id = ? AND is_active = 1
+            """, (class_id, school_id)).fetchone()
+            if school_class is None:
+                raise ValueError("Choose a class in this school.")
+        cursor = connection.execute("""
+            INSERT INTO fee_items (
+                school_id, academic_year_id, term_id, class_id, name, amount
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """, (school_id, academic_year_id, term_id, class_id, name, amount))
+        return cursor.lastrowid
+
+
+def delete_fee_item(school_id, item_id):
+    """Remove a fee item from a school. Returns True when a row was deleted."""
+    with _connection_scope() as connection:
+        cursor = connection.execute("""
+            DELETE FROM fee_items WHERE id = ? AND school_id = ?
+        """, (item_id, school_id))
+        return cursor.rowcount > 0
+
+
+def get_fee_items(school_id, term_id):
+    """Return the fee items defined for a term, all-class items first."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT fee_items.id, fee_items.name, fee_items.amount,
+                   fee_items.class_id, school_classes.name AS class_name
+            FROM fee_items
+            LEFT JOIN school_classes
+              ON school_classes.id = fee_items.class_id
+             AND school_classes.school_id = fee_items.school_id
+            WHERE fee_items.school_id = ? AND fee_items.term_id = ?
+            ORDER BY school_classes.name IS NOT NULL,
+                     school_classes.sort_order,
+                     fee_items.name COLLATE NOCASE
+        """, (school_id, term_id)).fetchall()
+
+
+def get_student_fee_statement(school_id, student_id, term_id):
+    """Return a student's charges, payments, and balance for one term."""
+    with _connection_scope() as connection:
+        context = connection.execute("""
+            SELECT students.id AS student_id,
+                   students.full_name AS name,
+                   students.registration_number AS reg_no,
+                   schools.name AS school_name,
+                   schools.code AS school_code,
+                   enrollments.id AS enrollment_id,
+                   school_classes.id AS class_id,
+                   school_classes.name AS class_name,
+                   academic_years.id AS academic_year_id,
+                   academic_years.name AS academic_year_name,
+                   terms.id AS term_id,
+                   terms.name AS term_name,
+                   terms.start_date, terms.end_date
+            FROM enrollments
+            JOIN students
+              ON students.id = enrollments.student_id
+             AND students.school_id = enrollments.school_id
+            JOIN schools ON schools.id = enrollments.school_id
+            JOIN school_classes
+              ON school_classes.id = enrollments.class_id
+             AND school_classes.school_id = enrollments.school_id
+            JOIN academic_years
+              ON academic_years.id = enrollments.academic_year_id
+             AND academic_years.school_id = enrollments.school_id
+            JOIN terms
+              ON terms.id = ?
+             AND terms.academic_year_id = enrollments.academic_year_id
+            WHERE enrollments.school_id = ?
+              AND enrollments.student_id = ?
+              AND enrollments.status != 'withdrawn'
+              AND students.is_active = 1
+            ORDER BY enrollments.id DESC
+            LIMIT 1
+        """, (term_id, school_id, student_id)).fetchone()
+        if context is None:
+            return None
+
+        statement = dict(context)
+        item_rows = connection.execute("""
+            SELECT fee_items.id, fee_items.name, fee_items.amount,
+                   fee_items.class_id
+            FROM fee_items
+            WHERE fee_items.school_id = ?
+              AND fee_items.term_id = ?
+              AND (fee_items.class_id IS NULL
+                   OR fee_items.class_id = ?)
+            ORDER BY fee_items.class_id IS NOT NULL,
+                     fee_items.name COLLATE NOCASE
+        """, (school_id, term_id, statement["class_id"])).fetchall()
+        statement["charges"] = [dict(row) for row in item_rows]
+
+        payment_rows = connection.execute("""
+            SELECT fee_payments.id, fee_payments.amount,
+                   fee_payments.method, fee_payments.reference,
+                   fee_payments.paid_on,
+                   users.username AS recorded_by_name
+            FROM fee_payments
+            LEFT JOIN users ON users.id = fee_payments.recorded_by
+            WHERE fee_payments.school_id = ?
+              AND fee_payments.student_id = ?
+              AND fee_payments.term_id = ?
+            ORDER BY fee_payments.paid_on, fee_payments.id
+        """, (school_id, student_id, term_id)).fetchall()
+        statement["payments"] = [dict(row) for row in payment_rows]
+
+        statement["total_charged"] = round(
+            sum(item["amount"] for item in statement["charges"]), 2
+        )
+        statement["total_paid"] = round(
+            sum(payment["amount"] for payment in statement["payments"]), 2
+        )
+        statement["balance"] = round(
+            statement["total_charged"] - statement["total_paid"], 2
+        )
+
+    return statement
+
+
+def record_fee_payment(school_id, student_id, term_id, amount, method,
+                       reference, paid_on, recorded_by):
+    """Record a fee payment for a student and term."""
+    amount = _parse_money(amount, "Payment amount", allow_zero=False)
+    method = (method or "").strip()
+    if method not in VALID_FEE_METHODS:
+        raise ValueError("Choose a valid payment method.")
+    reference = (reference or "").strip()
+    if len(reference) > 120:
+        raise ValueError("Keep the reference under 120 characters.")
+    try:
+        paid_date = date.fromisoformat((paid_on or "").strip())
+    except (TypeError, ValueError) as error:
+        raise ValueError("Enter a valid payment date.") from error
+
+    with _connection_scope() as connection:
+        student = connection.execute("""
+            SELECT 1 FROM students
+            WHERE id = ? AND school_id = ? AND is_active = 1
+        """, (student_id, school_id)).fetchone()
+        if student is None:
+            raise ValueError("Choose an active student in this school.")
+        term = connection.execute("""
+            SELECT 1
+            FROM terms
+            JOIN academic_years
+              ON academic_years.id = terms.academic_year_id
+            WHERE terms.id = ? AND academic_years.school_id = ?
+        """, (term_id, school_id)).fetchone()
+        if term is None:
+            raise ValueError("Choose a term in this school.")
+        cursor = connection.execute("""
+            INSERT INTO fee_payments (
+                school_id, student_id, term_id, amount, method, reference,
+                paid_on, recorded_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            school_id, student_id, term_id, amount, method, reference,
+            paid_date.isoformat(), recorded_by,
+        ))
+        return cursor.lastrowid
+
+
+def delete_fee_payment(school_id, payment_id):
+    """Remove a recorded payment. Returns True when a row was deleted."""
+    with _connection_scope() as connection:
+        cursor = connection.execute("""
+            DELETE FROM fee_payments WHERE id = ? AND school_id = ?
+        """, (payment_id, school_id))
+        return cursor.rowcount > 0
+
+
+def get_fee_summary_for_term(school_id, academic_year_id, term_id,
+                             class_id=None):
+    """Return each enrolled student's charges, payments, and balance."""
+    students = get_students_for_year(
+        school_id, academic_year_id, class_id=class_id
+    )
+    items = [
+        dict(item) for item in get_fee_items(school_id, term_id)
+    ]
+    with _connection_scope() as connection:
+        payment_rows = connection.execute("""
+            SELECT student_id, SUM(amount) AS paid
+            FROM fee_payments
+            WHERE school_id = ? AND term_id = ?
+            GROUP BY student_id
+        """, (school_id, term_id)).fetchall()
+    paid_by_student = {
+        row["student_id"]: row["paid"] for row in payment_rows
+    }
+
+    summary = []
+    for student in students:
+        charged = sum(
+            item["amount"] for item in items
+            if item["class_id"] is None
+            or item["class_id"] == student["class_id"]
+        )
+        paid = paid_by_student.get(student["student_id"], 0)
+        summary.append({
+            "student_id": student["student_id"],
+            "name": student["name"],
+            "reg_no": student["reg_no"],
+            "class_id": student["class_id"],
+            "class_name": student["class_name"],
+            "total_charged": round(charged, 2),
+            "total_paid": round(paid, 2),
+            "balance": round(charged - paid, 2),
+        })
+    return summary
+
+
+def get_fee_payments(school_id, term_id, limit=100):
+    """Return recent payments for a school term."""
+    with _connection_scope() as connection:
+        return connection.execute("""
+            SELECT fee_payments.id, fee_payments.amount,
+                   fee_payments.method, fee_payments.reference,
+                   fee_payments.paid_on, fee_payments.student_id,
+                   students.full_name AS student_name,
+                   students.registration_number AS reg_no,
+                   users.username AS recorded_by_name
+            FROM fee_payments
+            JOIN students
+              ON students.id = fee_payments.student_id
+             AND students.school_id = fee_payments.school_id
+            LEFT JOIN users ON users.id = fee_payments.recorded_by
+            WHERE fee_payments.school_id = ?
+              AND fee_payments.term_id = ?
+            ORDER BY fee_payments.paid_on DESC, fee_payments.id DESC
+            LIMIT ?
+        """, (school_id, term_id, limit)).fetchall()
 
 
 if __name__ == "__main__":

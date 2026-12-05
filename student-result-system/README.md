@@ -30,6 +30,7 @@ The project is being developed with a focus on simplifying school administration
 - Public community feedback (anonymous or named) with an administrator-only inbox.
 - Parent portal: administrators create parent accounts, link them to students, and parents view their children's results and attendance.
 - Printable term report cards with subject scores, grades, class position, attendance summary, and teacher/head-teacher remarks, available to administrators, class teachers, students, and linked parents.
+- Fees and payments: administrators set term fees per class or school-wide, record payments, and track balances; students and linked parents can view and print their fee statements.
 
 ## School Structure
 
@@ -46,6 +47,7 @@ The system supports the Nigerian school structure from nursery through senior se
 - Manage school operations.
 - Manage student records.
 - Manage teacher accounts and class assignments.
+- Set term fees and record payments.
 
 **Teacher**
 - Access assigned classes.
@@ -54,9 +56,11 @@ The system supports the Nigerian school structure from nursery through senior se
 
 **Student**
 - Access personal academic information and relevant school records.
+- View and print their own fee statement.
 
 **Parent**
 - View linked children's results, grades, and attendance summaries.
+- View and print linked children's fee statements and balances.
 
 ## Technologies
 
@@ -83,7 +87,9 @@ data layer through `gui_data.py`. Results are stored in SQLite per student
 enrollment and academic term; result entry is limited to students enrolled in
 the school's current academic year. Report-card remarks are stored per
 enrollment and term, and class position is computed from the term averages of
-every active student in the same class.
+every active student in the same class. Fee items are defined per term and
+optionally per class; payments are recorded against a student and term, and
+balances are derived from the two.
 
 Existing `students.json` records and legacy attendance and teacher-class tables
 are preserved. The admin can review and import legacy JSON students by assigning

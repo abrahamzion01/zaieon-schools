@@ -229,6 +229,48 @@ def _suggested_promotion_class_id(class_name, classes):
     return target["id"] if target else None
 
 
+def _viewer_student_school_id(student_id):
+    """Resolve the school of a student for the current viewer.
+
+    Returns ``(school_id, None)`` when the viewer may see the student, and
+    ``(None, response)`` when they may not. Administrators and teachers are
+    limited to their current school; students and parents are limited to
+    themselves or their linked children.
+    """
+    role = session.get("role")
+    if role in {"admin", "teacher"}:
+        school_id = session.get("school_id")
+        if not school_id:
+            return None, redirect(url_for("dashboard"))
+        return school_id, None
+
+    if role == "student":
+        profile = database.get_student_portal_context(
+            session["user_id"]
+        )["profile"]
+        if profile is None or profile["student_id"] != student_id:
+            flash("You can only view your own records.")
+            return None, redirect(url_for("dashboard"))
+        return profile["school_id"], None
+
+    if role == "parent":
+        child = next(
+            (
+                child for child in database.get_parent_children(
+                    session["user_id"]
+                )
+                if child["student_id"] == student_id
+            ),
+            None,
+        )
+        if child is None:
+            flash("You can only view records for your linked children.")
+            return None, redirect(url_for("dashboard"))
+        return child["school_id"], None
+
+    return None, abort(403)
+
+
 def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -743,6 +785,22 @@ def dashboard():
                 None,
             )
 
+        fee_statement = None
+        if portal["profile"]:
+            student_school = database.get_school_context(
+                portal["profile"]["school_id"]
+            )
+            if student_school:
+                terms = database.get_terms_for_year(
+                    student_school["academic_year_id"]
+                )
+                if terms:
+                    fee_statement = database.get_student_fee_statement(
+                        portal["profile"]["school_id"],
+                        portal["profile"]["student_id"],
+                        terms[0]["id"],
+                    )
+
         return render_template(
             "student_dashboard.html",
             profile=portal["profile"],
@@ -752,6 +810,7 @@ def dashboard():
             attendance_summary=portal["attendance_summary"],
             recent_attendance=portal["recent_attendance"],
             legacy_student=legacy_student,
+            fee_statement=fee_statement,
         )
 
     if role == "teacher":
@@ -825,12 +884,23 @@ def dashboard():
                 term_result["grade"] = main.calculate_grade(
                     term_result["average"]
                 )
+            fee_statement = None
+            child_school = database.get_school_context(child["school_id"])
+            if child_school:
+                terms = database.get_terms_for_year(
+                    child_school["academic_year_id"]
+                )
+                if terms:
+                    fee_statement = database.get_student_fee_statement(
+                        child["school_id"], child["student_id"], terms[0]["id"]
+                    )
             child_portals.append({
                 "student": child,
                 "profile": portal["profile"],
                 "current_enrollment": portal["current_enrollment"],
                 "term_results": portal["term_results"],
                 "attendance_summary": portal["attendance_summary"],
+                "fee_statement": fee_statement,
             })
 
         return render_template(
@@ -1028,34 +1098,11 @@ def report_card():
         return redirect(url_for("dashboard"))
 
     school_id = None
-    if role in {"admin", "teacher"}:
-        school_id = session.get("school_id")
-        if not school_id:
-            return redirect(url_for("dashboard"))
-    elif role == "student":
-        profile = database.get_student_portal_context(
-            session["user_id"]
-        )["profile"]
-        if profile is None or profile["student_id"] != student_id:
-            flash("You can only view your own report card.")
-            return redirect(url_for("dashboard"))
-        school_id = profile["school_id"]
-    elif role == "parent":
-        child = next(
-            (
-                child for child in database.get_parent_children(
-                    session["user_id"]
-                )
-                if child["student_id"] == student_id
-            ),
-            None,
-        )
-        if child is None:
-            flash("You can only view report cards for your linked children.")
-            return redirect(url_for("dashboard"))
-        school_id = child["school_id"]
-    else:
+    if role not in {"admin", "teacher", "student", "parent"}:
         abort(403)
+    school_id, denied = _viewer_student_school_id(student_id)
+    if denied is not None:
+        return denied
 
     terms = database.get_report_card_terms(school_id, student_id)
     if not terms:
@@ -1576,6 +1623,174 @@ def import_legacy_students():
         legacy_students=preview,
         classes=classes,
         academic_year=school,
+    )
+
+
+@app.route("/fees", methods=["GET", "POST"])
+@admin_required
+def manage_fees():
+    school_id = session["school_id"]
+    school = database.get_school_context(school_id)
+    academic_year_id = school["academic_year_id"]
+    terms = database.get_terms_for_year(academic_year_id)
+    classes = database.get_school_classes(school_id)
+
+    term_ids = {term["id"] for term in terms}
+    try:
+        selected_term_id = int(request.values.get("term_id", ""))
+    except (TypeError, ValueError):
+        selected_term_id = None
+    if selected_term_id not in term_ids:
+        selected_term_id = terms[0]["id"] if terms else None
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        redirect_term_id = selected_term_id
+        try:
+            if action == "add_item":
+                redirect_term_id = int(request.form.get("term_id", ""))
+                database.create_fee_item(
+                    school_id,
+                    academic_year_id,
+                    redirect_term_id,
+                    request.form.get("class_id", ""),
+                    request.form.get("name", ""),
+                    request.form.get("amount", ""),
+                )
+                flash("Fee item added.", "success")
+            elif action == "delete_item":
+                item_id = int(request.form.get("item_id", ""))
+                if database.delete_fee_item(school_id, item_id):
+                    flash("Fee item removed.", "success")
+                else:
+                    flash("That fee item could not be found.")
+            elif action == "record_payment":
+                redirect_term_id = int(request.form.get("term_id", ""))
+                database.record_fee_payment(
+                    school_id,
+                    int(request.form.get("student_id", "")),
+                    redirect_term_id,
+                    request.form.get("amount", ""),
+                    request.form.get("method", ""),
+                    request.form.get("reference", ""),
+                    request.form.get("paid_on", ""),
+                    session["user_id"],
+                )
+                flash("Payment recorded.", "success")
+            elif action == "delete_payment":
+                payment_id = int(request.form.get("payment_id", ""))
+                if database.delete_fee_payment(school_id, payment_id):
+                    flash("Payment removed.", "success")
+                else:
+                    flash("That payment could not be found.")
+            else:
+                flash("Choose a fee action to perform.")
+        except (ValueError, TypeError, sqlite3.IntegrityError) as error:
+            flash(str(error) or "Unable to update fees.")
+        if redirect_term_id not in term_ids:
+            redirect_term_id = selected_term_id
+        return redirect(url_for("manage_fees", term_id=redirect_term_id))
+
+    items = (
+        database.get_fee_items(school_id, selected_term_id)
+        if selected_term_id else []
+    )
+    summary = (
+        database.get_fee_summary_for_term(
+            school_id, academic_year_id, selected_term_id
+        )
+        if selected_term_id else []
+    )
+    payments = (
+        database.get_fee_payments(school_id, selected_term_id)
+        if selected_term_id else []
+    )
+    students = database.get_students_for_year(school_id, academic_year_id)
+    totals = {
+        "charged": round(sum(row["total_charged"] for row in summary), 2),
+        "paid": round(sum(row["total_paid"] for row in summary), 2),
+        "balance": round(sum(row["balance"] for row in summary), 2),
+    }
+
+    return render_template(
+        "admin_section.html",
+        page="fees",
+        page_title="Fees",
+        page_description="Set term fees, record payments, and track balances.",
+        terms=terms,
+        selected_term_id=selected_term_id,
+        classes=classes,
+        items=items,
+        students=students,
+        summary=summary,
+        payments=payments,
+        methods=database.VALID_FEE_METHODS,
+        totals=totals,
+        today=date.today().isoformat(),
+    )
+
+
+@app.route("/fees/statement")
+def fee_statement():
+    """Show a printable fee statement for a student and term."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("must_change_password"):
+        return redirect(url_for("change_password"))
+
+    role = session.get("role")
+    if role not in {"admin", "teacher", "student", "parent"}:
+        abort(403)
+    try:
+        student_id = int(request.args.get("student_id", ""))
+    except (TypeError, ValueError):
+        flash("Choose a student to view a fee statement.")
+        return redirect(url_for("dashboard"))
+
+    school_id, denied = _viewer_student_school_id(student_id)
+    if denied is not None:
+        return denied
+
+    terms = database.get_report_card_terms(school_id, student_id)
+    if not terms:
+        flash("This student has no enrolled term yet.")
+        return redirect(url_for("dashboard"))
+
+    try:
+        term_id = int(request.args.get("term_id", ""))
+    except (TypeError, ValueError):
+        term_id = None
+    if term_id not in {term["id"] for term in terms}:
+        term_id = terms[0]["id"]
+
+    statement = database.get_student_fee_statement(
+        school_id, student_id, term_id
+    )
+    if statement is None:
+        flash("That fee statement could not be found.")
+        return redirect(url_for("dashboard"))
+
+    if role == "teacher":
+        assignments = database.get_teacher_class_assignments(
+            school_id, statement["academic_year_id"], session["user_id"]
+        )
+        if statement["class_id"] not in {
+            assignment["class_id"] for assignment in assignments
+        }:
+            flash("You can only view fee statements for your assigned classes.")
+            return redirect(url_for("dashboard"))
+
+    if role == "admin":
+        back_url = url_for("manage_fees", term_id=term_id)
+    else:
+        back_url = url_for("dashboard")
+
+    return render_template(
+        "fee_statement.html",
+        statement=statement,
+        terms=terms,
+        selected_term_id=term_id,
+        back_url=back_url,
     )
 
 

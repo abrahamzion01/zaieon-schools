@@ -80,6 +80,47 @@
             </article>
         </div>
 
+        {% if child_portal.fee_statement %}
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Fees — {{ child_portal.student.full_name }}</h2>
+                    <p>
+                        {{ child_portal.fee_statement.academic_year_name }} ·
+                        {{ child_portal.fee_statement.term_name }}.
+                        Charges and payments recorded by the school office.
+                    </p>
+                </div>
+                <a class="inline-action" href="{{ url_for('fee_statement', student_id=child_portal.student.student_id, term_id=child_portal.fee_statement.term_id) }}">Full statement</a>
+            </div>
+            <div class="stats-grid">
+                <article class="stat-card">
+                    <div class="stat-icon results-icon">₦</div>
+                    <p>Total Charged</p>
+                    <h3>₦{{ '{:,.2f}'.format(child_portal.fee_statement.total_charged) }}</h3>
+                    <span>This term</span>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-icon students-icon">✓</div>
+                    <p>Total Paid</p>
+                    <h3>₦{{ '{:,.2f}'.format(child_portal.fee_statement.total_paid) }}</h3>
+                    <span>Payments received</span>
+                </article>
+                <article class="stat-card">
+                    <div class="stat-icon attendance-icon">⌛</div>
+                    <p>{{ 'Credit Balance' if child_portal.fee_statement.balance < 0 else 'Balance Due' }}</p>
+                    {% if child_portal.fee_statement.balance < 0 %}
+                        <h3>₦{{ '{:,.2f}'.format(-child_portal.fee_statement.balance) }}</h3>
+                        <span>Overpaid</span>
+                    {% else %}
+                        <h3>₦{{ '{:,.2f}'.format(child_portal.fee_statement.balance) }}</h3>
+                        <span>Still owed</span>
+                    {% endif %}
+                </article>
+            </div>
+        </section>
+        {% endif %}
+
         {% if child_portal.term_results %}
         <section class="dashboard-section">
             <div class="section-heading">
