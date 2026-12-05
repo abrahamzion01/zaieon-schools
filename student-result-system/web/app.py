@@ -62,6 +62,27 @@ def _load_or_create_secret_key(key_file=None):
 
 app = Flask(__name__)
 app.secret_key = _load_or_create_secret_key()
+
+# Trust the platform's reverse proxy when it is explicitly enabled so
+# request.is_secure(), redirects, and secure cookies work behind HTTPS.
+if os.environ.get("ZAIEON_TRUST_PROXY", "").lower() in {"1", "true", "yes", "on"}:
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app, x_for=1, x_proto=1, x_host=1
+    )
+
+# Session cookies are HttpOnly and Lax by default. Set
+# ZAIEON_SECURE_COOKIES=1 on an HTTPS deployment to keep them off HTTP.
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+if os.environ.get("ZAIEON_SECURE_COOKIES", "").lower() in {
+    "1", "true", "yes", "on"
+}:
+    app.config["SESSION_COOKIE_SECURE"] = True
+
 main.load_students()
 
 STANDARD_CLASSES = [
@@ -364,6 +385,35 @@ def school_staff_required(view):
 @app.route("/")
 def home():
     return render_template("index.html")
+
+
+@app.route("/healthz")
+def healthz():
+    """Lightweight readiness probe for load balancers and platforms."""
+    healthy = database.check_health()
+    return {
+        "status": "ok" if healthy else "error",
+        "database": "ok" if healthy else "unavailable",
+    }, (200 if healthy else 503)
+
+
+@app.after_request
+def add_security_headers(response):
+    """Apply conservative browser hardening headers to every response."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault(
+        "Referrer-Policy", "strict-origin-when-cross-origin"
+    )
+    response.headers.setdefault(
+        "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+    )
+    if request.is_secure:
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains",
+        )
+    return response
 
 
 @app.route("/feedback", methods=["GET", "POST"])

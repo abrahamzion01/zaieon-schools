@@ -1,0 +1,16 @@
+# Local environments and caches
+.venv/
+.pytest_cache/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Runtime secrets and logs
+.zaieon_secret_key
+*.log
+
+# Database sidecar files and backups
+**/school.db-wal
+**/school.db-shm
+backups/
+student-result-system/backups/

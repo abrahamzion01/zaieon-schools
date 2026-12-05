@@ -199,6 +199,10 @@ The web application is configured through environment variables:
 | `ZAIEON_DEBUG`      | off           | Set to `1`, `true`, `yes`, or `on` to enable debug mode. |
 | `ZAIEON_HOST`       | `127.0.0.1`   | Address the server binds to.                    |
 | `ZAIEON_PORT`       | `5000`        | Port the server listens on.                     |
+| `ZAIEON_DATABASE_PATH` | project `database/school.db` | Full path to the SQLite file (use a mounted volume in production). |
+| `ZAIEON_DATABASE_DIR` | project `database` | Directory holding `school.db` when the full path is not set. |
+| `ZAIEON_TRUST_PROXY` | off          | Trust one reverse-proxy hop (`X-Forwarded-*`) so HTTPS detection works. |
+| `ZAIEON_SECURE_COOKIES` | off       | Mark session cookies `Secure`; enable on HTTPS deployments. |
 
 Generate a persistent key and export it (do this once):
 
@@ -211,5 +215,71 @@ Enable debug mode only during local development:
 ```bash
 export ZAIEON_DEBUG=1
 ```
+
+## Production Deployment
+
+Never expose `web/app.py`'s development server to the internet. The repository
+ships a gunicorn entry point, a Docker image, and a Render blueprint.
+
+### Docker (recommended)
+
+```bash
+docker build -t zaieon-schools .
+docker run -d --name zaieon-schools -p 8000:8000 \
+  -e SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')" \
+  -e ZAIEON_SECURE_COOKIES=1 \
+  -v zaieon-data:/data \
+  zaieon-schools
+```
+
+The image runs gunicorn as an unprivileged user, stores the database at
+`/data/school.db` on the named volume, and exposes `/healthz` for health
+checks. Terminate TLS with a load balancer, Caddy, or nginx, and set
+`ZAIEON_TRUST_PROXY=1` when the proxy forwards requests.
+
+### Render blueprint
+
+Create a Blueprint from `render.yaml`. It provisions a persistent disk at
+`/var/data`, generates `SECRET_KEY`, enables secure cookies and proxy trust,
+and health-checks `/healthz`. Persistent disks need Render's paid starter
+plan; on a free plan the SQLite file would reset on every deploy.
+
+### Any VM or PaaS
+
+```bash
+pip install -r student-result-system/requirements.txt
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export ZAIEON_DATABASE_PATH=/var/lib/zaieon/school.db
+export ZAIEON_TRUST_PROXY=1
+export ZAIEON_SECURE_COOKIES=1
+gunicorn --workers 2 --threads 4 --timeout 60 \
+  --bind 0.0.0.0:8000 wsgi:application
+```
+
+SQLite allows one writer at a time, so keep the worker count low and let
+threads handle concurrency; the database layer waits up to five seconds for a
+lock. Put the database on a persistent volume, and place nginx or Caddy in
+front for HTTPS.
+
+## Backup and Restore
+
+Use the bundled scripts, which rely on SQLite's online backup API and are safe
+to run while the app is serving (restores require stopping the app):
+
+```bash
+# Timestamped backup; keeps the 30 most recent files.
+python scripts/backup_db.py --keep 30
+
+# Restore a backup; the current database is saved first as a safety copy.
+python scripts/restore_db.py backups/school-20261205T101500Z.db --yes
+```
+
+A daily cron entry on a Linux server:
+
+```cron
+0 2 * * * cd /srv/zaieon-schools && .venv/bin/python scripts/backup_db.py --keep 30 >> /var/log/zaieon-backup.log 2>&1
+```
+
+Both scripts honour `ZAIEON_DATABASE_PATH`; pass `--database` to override it.
 
 ## Project Vision
