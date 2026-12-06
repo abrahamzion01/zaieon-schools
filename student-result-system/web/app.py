@@ -971,6 +971,13 @@ def dashboard():
             if school else None
         )
 
+        fee_dashboard = (
+            database.get_fee_dashboard(
+                school_id, school["academic_year_id"]
+            )
+            if school else None
+        )
+
         return render_template(
             "dashboard.html",
             school=school,
@@ -978,6 +985,7 @@ def dashboard():
             recent_students=recent_students,
             class_performance=class_performance,
             charts=charts,
+            fee_dashboard=fee_dashboard,
         )
 
     if role == "parent":

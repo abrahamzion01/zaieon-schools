@@ -366,4 +366,72 @@
 
         </section>
 
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Fees &amp; Payments</h2>
+                    <p>Billed, collected, and recent payments for the year.</p>
+                </div>
+                <a class="inline-action" href="{{ url_for('manage_fees') }}">Manage Fees &rarr;</a>
+            </div>
+
+            {% if fee_dashboard %}
+                <div class="stats-grid auto">
+                    <article class="stat-card">
+                        <div class="stat-icon fees-icon">₦</div>
+                        <p>Total Billed</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.total_billed) }}</h3>
+                        <span>This year</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon fees-icon">✓</div>
+                        <p>Total Collected</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.total_paid) }}</h3>
+                        <span>{{ fee_dashboard.payment_count }} payment{{ 's' if fee_dashboard.payment_count != 1 else '' }}</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon {{ 'highest-icon' if fee_dashboard.balance <= 0 else 'lowest-icon' }}">₦</div>
+                        <p>Outstanding</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.balance if fee_dashboard.balance > 0 else 0) }}</h3>
+                        <span>Balance remaining</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon attendance-icon">↗</div>
+                        <p>Collection Rate</p>
+                        <h3>{{ ('%.1f%%'|format(fee_dashboard.total_paid * 100 / fee_dashboard.total_billed)) if fee_dashboard.total_billed else '—' }}</h3>
+                        <span>of billed total</span>
+                    </article>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Student</th><th>Method</th><th>Reference</th><th>Date</th><th>Amount</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for payment in fee_dashboard.recent_payments %}
+                                <tr>
+                                    <td>{{ payment.student_name }}</td>
+                                    <td>{{ payment.method }}</td>
+                                    <td>{{ payment.reference or '—' }}</td>
+                                    <td>{{ payment.paid_on }}</td>
+                                    <td>₦{{ '{:,.2f}'.format(payment.amount) }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="empty-state">No payments recorded yet this year.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="management-empty">Fee data will appear here once fees are set.</p>
+            {% endif %}
+
+        </section>
+
 {% endblock %}

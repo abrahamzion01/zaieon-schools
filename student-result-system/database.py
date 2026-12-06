@@ -2219,6 +2219,58 @@ def get_dashboard_charts(school_id, academic_year_id):
     }
 
 
+def get_fee_dashboard(school_id, academic_year_id):
+    """Return fee totals and recent payments for the dashboard widget."""
+    with _connection_scope() as connection:
+        total_billed = connection.execute("""
+            SELECT COALESCE(SUM(fee_items.amount), 0)
+            FROM fee_items
+            JOIN terms ON terms.id = fee_items.term_id
+            WHERE fee_items.school_id = ?
+              AND terms.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        total_paid = connection.execute("""
+            SELECT COALESCE(SUM(fee_payments.amount), 0)
+            FROM fee_payments
+            JOIN terms ON terms.id = fee_payments.term_id
+            WHERE fee_payments.school_id = ?
+              AND terms.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        payment_count = connection.execute("""
+            SELECT COUNT(*)
+            FROM fee_payments
+            JOIN terms ON terms.id = fee_payments.term_id
+            WHERE fee_payments.school_id = ?
+              AND terms.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        recent_payments = connection.execute("""
+            SELECT fee_payments.id,
+                   fee_payments.amount,
+                   fee_payments.method,
+                   fee_payments.paid_on,
+                   fee_payments.reference,
+                   students.full_name AS student_name
+            FROM fee_payments
+            JOIN students ON students.id = fee_payments.student_id
+            JOIN terms ON terms.id = fee_payments.term_id
+            WHERE fee_payments.school_id = ?
+              AND terms.academic_year_id = ?
+            ORDER BY fee_payments.paid_on DESC, fee_payments.id DESC
+            LIMIT 6
+        """, (school_id, academic_year_id)).fetchall()
+
+    return {
+        "total_billed": total_billed,
+        "total_paid": total_paid,
+        "balance": total_billed - total_paid,
+        "payment_count": payment_count,
+        "recent_payments": [dict(row) for row in recent_payments],
+    }
+
+
 def get_student_portal_context(user_id):
     """Return a student's school profile, term results, and attendance summary."""
     with _connection_scope() as connection:
