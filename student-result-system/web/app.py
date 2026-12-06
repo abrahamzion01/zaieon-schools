@@ -964,12 +964,20 @@ def dashboard():
                 if row["class_average"] is not None else None
             )
 
+        charts = (
+            database.get_dashboard_charts(
+                school_id, school["academic_year_id"]
+            )
+            if school else None
+        )
+
         return render_template(
             "dashboard.html",
             school=school,
             summary=summary,
             recent_students=recent_students,
             class_performance=class_performance,
+            charts=charts,
         )
 
     if role == "parent":

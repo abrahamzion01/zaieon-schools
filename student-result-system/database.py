@@ -2161,6 +2161,64 @@ def get_class_performance(school_id, academic_year_id):
     return summary
 
 
+def get_dashboard_charts(school_id, academic_year_id):
+    """Return grade distribution and class-size data for dashboard charts."""
+    with _connection_scope() as connection:
+        averages = connection.execute("""
+            SELECT AVG(student_results.score) AS average
+            FROM enrollments
+            JOIN students ON students.id = enrollments.student_id
+                         AND students.school_id = enrollments.school_id
+            JOIN student_results ON student_results.enrollment_id = enrollments.id
+            JOIN terms ON terms.id = student_results.term_id
+                      AND terms.academic_year_id = enrollments.academic_year_id
+            WHERE enrollments.school_id = ?
+              AND enrollments.academic_year_id = ?
+              AND enrollments.status = 'active'
+              AND students.is_active = 1
+            GROUP BY enrollments.id
+        """, (school_id, academic_year_id)).fetchall()
+
+        grade_counts = {"A": 0, "B": 0, "C": 0, "D": 0, "E": 0, "F": 0}
+        for row in averages:
+            average = row["average"]
+            if average is not None:
+                grade_counts[calculate_grade(average)] += 1
+
+        students_by_class = connection.execute("""
+            SELECT school_classes.name AS class_name,
+                   COUNT(enrollments.id) AS student_count
+            FROM school_classes
+            LEFT JOIN enrollments
+              ON enrollments.class_id = school_classes.id
+             AND enrollments.school_id = school_classes.school_id
+             AND enrollments.academic_year_id = ?
+             AND enrollments.status = 'active'
+            LEFT JOIN students
+              ON students.id = enrollments.student_id
+             AND students.school_id = enrollments.school_id
+             AND students.is_active = 1
+            WHERE school_classes.school_id = ?
+              AND school_classes.is_active = 1
+            GROUP BY school_classes.id, school_classes.name
+            ORDER BY school_classes.sort_order, school_classes.name
+        """, (academic_year_id, school_id)).fetchall()
+
+    grade_values = [{"grade": g, "count": grade_counts[g]} for g in
+                    ("A", "B", "C", "D", "E", "F")]
+    max_grade = max((g["count"] for g in grade_values), default=0)
+
+    class_values = [dict(row) for row in students_by_class]
+    max_class = max((c["student_count"] for c in class_values), default=0)
+
+    return {
+        "grade_distribution": grade_values,
+        "max_grade": max_grade,
+        "students_by_class": class_values,
+        "max_class": max_class,
+    }
+
+
 def get_student_portal_context(user_id):
     """Return a student's school profile, term results, and attendance summary."""
     with _connection_scope() as connection:

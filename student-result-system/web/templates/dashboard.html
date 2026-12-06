@@ -314,4 +314,56 @@
 
         </section>
 
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Academic Overview</h2>
+                    <p>Grade distribution and class sizes at a glance.</p>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Grade Distribution</h3>
+                    {% if charts and charts.max_grade %}
+                        <div class="bar-chart vertical">
+                            {% for item in charts.grade_distribution %}
+                                <div class="bar-col" title="{{ item.grade }}: {{ item.count }} student{{ 's' if item.count != 1 else '' }}">
+                                    <div class="bar-track">
+                                        <div class="bar-fill grade-{{ item.grade|lower }}" style="height: {{ (item.count * 100 / charts.max_grade)|int if charts.max_grade else 0 }}%"></div>
+                                    </div>
+                                    <span class="bar-count">{{ item.count }}</span>
+                                    <span class="bar-label">{{ item.grade }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="management-empty">No results recorded yet.</p>
+                    {% endif %}
+                </div>
+
+                <div class="chart-card">
+                    <h3>Students per Class</h3>
+                    {% if charts and charts.students_by_class %}
+                        <div class="bar-chart horizontal">
+                            {% for item in charts.students_by_class %}
+                                <div class="bar-row" title="{{ item.class_name }}: {{ item.student_count }} student{{ 's' if item.student_count != 1 else '' }}">
+                                    <span class="bar-label">{{ item.class_name }}</span>
+                                    <div class="bar-track">
+                                        <div class="bar-fill class-fill" style="width: {{ (item.student_count * 100 / charts.max_class)|int if charts.max_class else 0 }}%"></div>
+                                    </div>
+                                    <span class="bar-count">{{ item.student_count }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="management-empty">No classes enrolled yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+        </section>
+
 {% endblock %}
