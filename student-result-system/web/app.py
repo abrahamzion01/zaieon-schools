@@ -2337,6 +2337,59 @@ def attendance_report():
     )
 
 
+@app.route("/attendance/my")
+def my_attendance():
+    """A student's monthly attendance calendar with streaks."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("must_change_password"):
+        return redirect(url_for("change_password"))
+    if session.get("role") != "student":
+        abort(403)
+
+    portal = database.get_student_portal_context(session["user_id"])
+    if portal["profile"] is None or portal["current_enrollment"] is None:
+        flash("Your account is not linked to an active enrollment yet.")
+        return redirect(url_for("dashboard"))
+
+    today = date.today()
+    try:
+        year = int(request.args.get("year", today.year))
+    except (TypeError, ValueError):
+        year = today.year
+    try:
+        month = int(request.args.get("month", today.month))
+    except (TypeError, ValueError):
+        month = today.month
+    if not 1 <= month <= 12:
+        month = today.month
+
+    attendance = database.get_student_attendance_calendar(
+        portal["profile"]["school_id"],
+        portal["current_enrollment"]["enrollment_id"],
+        year,
+        month,
+    )
+
+    prev_month = month - 1 if month > 1 else 12
+    prev_year = year if month > 1 else year - 1
+    next_month = month + 1 if month < 12 else 1
+    next_year = year if month < 12 else year + 1
+
+    return render_template(
+        "attendance_calendar.html",
+        profile=portal["profile"],
+        current_enrollment=portal["current_enrollment"],
+        attendance=attendance,
+        year=year,
+        month=month,
+        prev_year=prev_year,
+        prev_month=prev_month,
+        next_year=next_year,
+        next_month=next_month,
+    )
+
+
 @app.route("/register", methods=["GET", "POST"])
 @admin_required
 def register_student():

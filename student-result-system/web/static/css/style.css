@@ -902,6 +902,146 @@ footer {
     }
 }
 
+.attendance-heading {
+    margin-bottom: 18px;
+}
+
+.attendance-heading h2 {
+    color: #10233F;
+    font-size: 20px;
+    margin-bottom: 4px;
+}
+
+.attendance-heading p {
+    color: #718096;
+    font-size: 13px;
+}
+
+.attendance-month-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 18px 0 14px;
+}
+
+.attendance-month-title {
+    color: #10233F;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.calendar-wrap {
+    overflow-x: auto;
+}
+
+.attendance-calendar {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #E8EDF3;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.attendance-calendar th {
+    background: #10233F;
+    color: #fff;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 10px 6px;
+    text-align: center;
+}
+
+.attendance-calendar td {
+    border: 1px solid #EEF1F5;
+    height: 64px;
+    width: 14.28%;
+    vertical-align: top;
+    text-align: left;
+    padding: 6px 8px;
+    position: relative;
+}
+
+.attendance-calendar td.calendar-empty {
+    background: #F7F9FB;
+}
+
+.attendance-calendar .calendar-day strong {
+    display: block;
+    font-size: 13px;
+    color: #33475b;
+}
+
+.attendance-calendar .calendar-day span {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #718096;
+}
+
+.attendance-calendar .calendar-day.present {
+    background: #E7F6EC;
+    border-color: #BFE6CC;
+}
+
+.attendance-calendar .calendar-day.present strong,
+.attendance-calendar .calendar-day.present span {
+    color: #146C2E;
+}
+
+.attendance-calendar .calendar-day.absent {
+    background: #FDEAEA;
+    border-color: #F5C2BD;
+}
+
+.attendance-calendar .calendar-day.absent strong,
+.attendance-calendar .calendar-day.absent span {
+    color: #A3320B;
+}
+
+.attendance-calendar .calendar-day.late {
+    background: #FFF4E0;
+    border-color: #F0D9A8;
+}
+
+.attendance-calendar .calendar-day.late strong,
+.attendance-calendar .calendar-day.late span {
+    color: #9A6700;
+}
+
+.attendance-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #52657A;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.legend-item i {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.legend-item.present i { background: #E7F6EC; border: 1px solid #BFE6CC; }
+.legend-item.absent i { background: #FDEAEA; border: 1px solid #F5C2BD; }
+.legend-item.late i { background: #FFF4E0; border: 1px solid #F0D9A8; }
+
 .subject-score-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 90px;

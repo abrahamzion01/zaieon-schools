@@ -1,0 +1,123 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}My Attendance | ZAIEON Schools{% endblock %}
+
+{% block nav_label %}STUDENT MENU{% endblock %}
+{% block nav_items %}
+    {% set active_page = 'attendance' %}{% include "_student_nav.html" %}
+{% endblock %}
+
+{% block profile_avatar %}{{ session.get('username', 'S')[:1]|upper }}{% endblock %}
+{% block profile_role %}Student{% endblock %}
+
+{% block page_title %}My Attendance{% endblock %}
+{% block page_subtitle %}{{ profile.school_name }} · {{ current_enrollment.class_name }}{% endblock %}
+
+{% block dashboard_content %}
+
+    <section class="management-panel">
+        <div class="attendance-heading">
+            <h2>My Attendance</h2>
+            <p>
+                {{ current_enrollment.class_name }} ·
+                {{ attendance.year }}-
+                {{ '%02d'|format(attendance.month) }} —
+                your record for this month at a glance.
+            </p>
+        </div>
+
+        <div class="attendance-summary" style="grid-template-columns:repeat(5,1fr)">
+            <div class="attendance-summary-card">
+                <strong>
+                    {{ attendance.attendance_rate ~ '%' if attendance.attendance_rate is not none else '—' }}
+                </strong>
+                <span>Overall rate</span>
+            </div>
+            <div class="attendance-summary-card">
+                <strong>{{ attendance.present }}</strong>
+                <span>Days present</span>
+            </div>
+            <div class="attendance-summary-card">
+                <strong>{{ attendance.absent }}</strong>
+                <span>Days absent</span>
+            </div>
+            <div class="attendance-summary-card">
+                <strong>{{ attendance.current_streak }}</strong>
+                <span>Current streak</span>
+            </div>
+            <div class="attendance-summary-card">
+                <strong>{{ attendance.best_streak }}</strong>
+                <span>Best streak</span>
+            </div>
+        </div>
+
+        <div class="attendance-month-nav">
+            <a class="inline-action" href="{{ url_for('my_attendance', year=prev_year, month=prev_month) }}">&larr; Previous</a>
+            <span class="attendance-month-title">
+                {{ [
+                    'January','February','March','April','May','June',
+                    'July','August','September','October','November','December'
+                ][attendance.month - 1] }} {{ attendance.year }}
+            </span>
+            <a class="inline-action" href="{{ url_for('my_attendance', year=next_year, month=next_month) }}">Next &rarr;</a>
+        </div>
+
+        {% if attendance.weeks %}
+            <div class="calendar-wrap">
+                <table class="attendance-calendar">
+                    <thead>
+                        <tr>
+                            {% for day_name in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}
+                                <th>{{ day_name }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for week in attendance.weeks %}
+                            <tr>
+                                {% for cell in week %}
+                                    {% if cell is none %}
+                                        <td class="calendar-empty"></td>
+                                    {% elif cell.status == 'Present' %}
+                                        <td class="calendar-day present" title="Present – {{ cell.date }}">
+                                            <strong>{{ cell.day }}</strong>
+                                            <span>P</span>
+                                        </td>
+                                    {% elif cell.status == 'Absent' %}
+                                        <td class="calendar-day absent" title="Absent – {{ cell.date }}">
+                                            <strong>{{ cell.day }}</strong>
+                                            <span>A</span>
+                                        </td>
+                                    {% elif cell.status == 'Late' %}
+                                        <td class="calendar-day late" title="Late – {{ cell.date }}">
+                                            <strong>{{ cell.day }}</strong>
+                                            <span>L</span>
+                                        </td>
+                                    {% else %}
+                                        <td class="calendar-day" title="{{ cell.date }}">
+                                            <strong>{{ cell.day }}</strong>
+                                        </td>
+                                    {% endif %}
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="attendance-legend">
+                <span class="legend-item present"><i></i> Present</span>
+                <span class="legend-item absent"><i></i> Absent</span>
+                <span class="legend-item late"><i></i> Late</span>
+            </div>
+        {% else %}
+            <p class="management-empty">
+                No attendance has been marked for your enrollment yet.
+            </p>
+        {% endif %}
+    </section>
+
+    <p class="dashboard-footer">
+        <a class="inline-action" href="{{ url_for('dashboard') }}">&larr; Back to Dashboard</a>
+    </p>
+
+{% endblock %}
