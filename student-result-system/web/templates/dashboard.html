@@ -20,6 +20,65 @@
         </section>
 
 
+        {% if summary and (summary.pending_applications or summary.unread_feedback or summary.students_without_results) %}
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Needs Attention</h2>
+                    <p>Items awaiting your action.</p>
+                </div>
+            </div>
+
+            <div class="action-alerts">
+                <a href="{{ url_for('manage_applications') }}" class="alert-card {{ '' if summary.pending_applications else 'alert-satisfied' }}">
+                    <span class="alert-icon">✎</span>
+                    <div>
+                        <h3>Pending Admissions</h3>
+                        <p>
+                            {% if summary.pending_applications %}
+                                {{ summary.pending_applications }} application{{ 's' if summary.pending_applications != 1 else '' }} waiting for review.
+                            {% else %}
+                                All applications reviewed.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+
+                <a href="{{ url_for('feedback_inbox') }}" class="alert-card {{ '' if summary.unread_feedback else 'alert-satisfied' }}">
+                    <span class="alert-icon">✉</span>
+                    <div>
+                        <h3>Unread Feedback</h3>
+                        <p>
+                            {% if summary.unread_feedback %}
+                                {{ summary.unread_feedback }} new message{{ 's' if summary.unread_feedback != 1 else '' }} from the community.
+                            {% else %}
+                                No new feedback.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+
+                <a href="{{ url_for('manage_results') }}" class="alert-card {{ '' if summary.students_without_results else 'alert-satisfied' }}">
+                    <span class="alert-icon">▤</span>
+                    <div>
+                        <h3>Missing Results</h3>
+                        <p>
+                            {% if summary.students_without_results %}
+                                {{ summary.students_without_results }} active student{{ 's' if summary.students_without_results != 1 else '' }} without results this year.
+                            {% else %}
+                                All students have results.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+            </div>
+        </section>
+        {% endif %}
+
+
         <section class="dashboard-section">
 
             <div class="section-heading">

@@ -1930,12 +1930,39 @@ def get_school_dashboard_summary(school_id, academic_year_id):
             LIMIT 8
         """, (school_id, academic_year_id)).fetchall()
 
+        pending_applications = connection.execute("""
+            SELECT COUNT(*) FROM student_applications
+            WHERE school_id = ? AND status = 'pending'
+        """, (school_id,)).fetchone()[0]
+
+        unread_feedback = connection.execute("""
+            SELECT COUNT(*) FROM feedback_messages WHERE status = 'new'
+        """).fetchone()[0]
+
+        students_without_results = connection.execute("""
+            SELECT COUNT(*)
+            FROM enrollments
+            JOIN students ON students.id = enrollments.student_id
+                         AND students.school_id = enrollments.school_id
+            WHERE enrollments.school_id = ?
+              AND enrollments.academic_year_id = ?
+              AND enrollments.status = 'active'
+              AND students.is_active = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM student_results
+                  WHERE student_results.enrollment_id = enrollments.id
+              )
+        """, (school_id, academic_year_id)).fetchone()[0]
+
     return {
         "total_students": total_students,
         "results_entered": len(averages),
         "highest_average": max(averages) if averages else None,
         "lowest_average": min(averages) if averages else None,
         "recent_students": [dict(row) for row in recent_rows],
+        "pending_applications": pending_applications,
+        "unread_feedback": unread_feedback,
+        "students_without_results": students_without_results,
     }
 
 

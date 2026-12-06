@@ -654,6 +654,71 @@ footer {
     outline-offset: 3px;
 }
 
+/* ACTION ALERTS */
+
+.action-alerts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px;
+}
+
+.alert-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    background: #FFFFFF;
+    border: 1px solid #F5D9D5;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 6px 16px rgba(16, 35, 63, 0.05);
+    transition: 0.2s ease;
+}
+
+.alert-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(16, 35, 63, 0.12);
+    border-color: #E8B4AD;
+}
+
+.alert-card.alert-satisfied {
+    border-color: #E1E9EF;
+}
+
+.alert-card.alert-satisfied .alert-icon {
+    background: #ECF3F1;
+    color: #2e7d6b;
+}
+
+.alert-icon {
+    flex: 0 0 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: #C0392B;
+    background: #FBEFED;
+}
+
+.alert-card h3 {
+    color: #10233F;
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+
+.alert-card p {
+    color: #718096;
+    font-size: 13px;
+}
+
+.alert-card > b {
+    margin-left: auto;
+    color: #B9C4D1;
+    font-size: 16px;
+}
+
 /* ADMIN MANAGEMENT PAGES */
 
 .sidebar-brand {
