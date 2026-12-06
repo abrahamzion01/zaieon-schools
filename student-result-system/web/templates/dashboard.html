@@ -120,6 +120,45 @@
 
             </div>
 
+            <div class="stats-grid auto">
+
+                <article class="stat-card">
+                    <div class="stat-icon teachers-icon">♧</div>
+                    <p>Teachers</p>
+                    <h3>{{ summary.total_teachers if summary else '—' }}</h3>
+                    <span>Teaching staff</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon classes-icon">▧</div>
+                    <p>Active Classes</p>
+                    <h3>{{ summary.total_classes if summary else '—' }}</h3>
+                    <span>Classes this year</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon attendance-icon">◷</div>
+                    <p>Attendance Marks</p>
+                    <h3>{{ summary.attendance_marked if summary else '—' }}</h3>
+                    <span>{{ (summary.attendance_present|string + ' present') if summary else '—' }}</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon fees-icon">₦</div>
+                    <p>Fees Collected</p>
+                    <h3>₦{{ '{:,.0f}'.format(summary.fees_paid) if summary else '—' }}</h3>
+                    <span>of ₦{{ '{:,.0f}'.format(summary.fees_billed) if summary else '—' }} billed</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon news-icon">◈</div>
+                    <p>Announcements</p>
+                    <h3>{{ summary.announcement_count if summary else '—' }}</h3>
+                    <span>Published notices</span>
+                </article>
+
+            </div>
+
         </section>
 
 

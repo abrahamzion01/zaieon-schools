@@ -531,6 +531,10 @@ footer {
     gap: 18px;
 }
 
+.stats-grid.auto {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
 .stat-card {
     background: #FFFFFF;
     border: 1px solid #E8EDF3;
@@ -567,6 +571,31 @@ footer {
 .lowest-icon {
     background: #FCEAEA;
     color: #D64545;
+}
+
+.teachers-icon {
+    background: #EEEBFF;
+    color: #6B46C1;
+}
+
+.classes-icon {
+    background: #E6F0FF;
+    color: #2B6CB0;
+}
+
+.attendance-icon {
+    background: #FFF3E6;
+    color: #D97706;
+}
+
+.fees-icon {
+    background: #E5F7F4;
+    color: #0F766E;
+}
+
+.news-icon {
+    background: #EBF7EF;
+    color: #2E7D32;
 }
 
 .stat-card > p {

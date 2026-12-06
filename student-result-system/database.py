@@ -1954,6 +1954,56 @@ def get_school_dashboard_summary(school_id, academic_year_id):
               )
         """, (school_id, academic_year_id)).fetchone()[0]
 
+        total_teachers = connection.execute("""
+            SELECT COUNT(*) FROM school_memberships
+            WHERE school_id = ? AND role = 'teacher'
+        """, (school_id,)).fetchone()[0]
+
+        total_classes = connection.execute("""
+            SELECT COUNT(*) FROM school_classes
+            WHERE school_id = ? AND is_active = 1
+        """, (school_id,)).fetchone()[0]
+
+        attendance_marked = connection.execute("""
+            SELECT COUNT(attendance_records.id)
+            FROM attendance_records
+            JOIN enrollments
+              ON enrollments.id = attendance_records.enrollment_id
+             AND enrollments.school_id = attendance_records.school_id
+            WHERE attendance_records.school_id = ?
+              AND enrollments.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        attendance_present = connection.execute("""
+            SELECT COALESCE(SUM(attendance_records.status = 'Present'), 0)
+            FROM attendance_records
+            JOIN enrollments
+              ON enrollments.id = attendance_records.enrollment_id
+             AND enrollments.school_id = attendance_records.school_id
+            WHERE attendance_records.school_id = ?
+              AND enrollments.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        fees_billed = connection.execute("""
+            SELECT COALESCE(SUM(fee_items.amount), 0)
+            FROM fee_items
+            JOIN terms ON terms.id = fee_items.term_id
+            WHERE fee_items.school_id = ?
+              AND terms.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        fees_paid = connection.execute("""
+            SELECT COALESCE(SUM(fee_payments.amount), 0)
+            FROM fee_payments
+            JOIN terms ON terms.id = fee_payments.term_id
+            WHERE fee_payments.school_id = ?
+              AND terms.academic_year_id = ?
+        """, (school_id, academic_year_id)).fetchone()[0]
+
+        announcement_count = connection.execute("""
+            SELECT COUNT(*) FROM announcements WHERE school_id = ?
+        """, (school_id,)).fetchone()[0]
+
     return {
         "total_students": total_students,
         "results_entered": len(averages),
@@ -1963,6 +2013,13 @@ def get_school_dashboard_summary(school_id, academic_year_id):
         "pending_applications": pending_applications,
         "unread_feedback": unread_feedback,
         "students_without_results": students_without_results,
+        "total_teachers": total_teachers,
+        "total_classes": total_classes,
+        "attendance_marked": attendance_marked,
+        "attendance_present": attendance_present,
+        "fees_billed": fees_billed,
+        "fees_paid": fees_paid,
+        "announcement_count": announcement_count,
     }
 
 
