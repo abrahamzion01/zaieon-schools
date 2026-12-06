@@ -531,6 +531,10 @@ footer {
     gap: 18px;
 }
 
+.stats-grid.auto {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
 .stat-card {
     background: #FFFFFF;
     border: 1px solid #E8EDF3;
@@ -567,6 +571,31 @@ footer {
 .lowest-icon {
     background: #FCEAEA;
     color: #D64545;
+}
+
+.teachers-icon {
+    background: #EEEBFF;
+    color: #6B46C1;
+}
+
+.classes-icon {
+    background: #E6F0FF;
+    color: #2B6CB0;
+}
+
+.attendance-icon {
+    background: #FFF3E6;
+    color: #D97706;
+}
+
+.fees-icon {
+    background: #E5F7F4;
+    color: #0F766E;
+}
+
+.news-icon {
+    background: #EBF7EF;
+    color: #2E7D32;
 }
 
 .stat-card > p {
@@ -652,6 +681,205 @@ footer {
 .logout-link:focus-visible {
     outline: 3px solid #D5AD63;
     outline-offset: 3px;
+}
+
+/* ACTION ALERTS */
+
+.action-alerts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px;
+}
+
+.alert-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    background: #FFFFFF;
+    border: 1px solid #F5D9D5;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 6px 16px rgba(16, 35, 63, 0.05);
+    transition: 0.2s ease;
+}
+
+.alert-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(16, 35, 63, 0.12);
+    border-color: #E8B4AD;
+}
+
+.alert-card.alert-satisfied {
+    border-color: #E1E9EF;
+}
+
+.alert-card.alert-satisfied .alert-icon {
+    background: #ECF3F1;
+    color: #2e7d6b;
+}
+
+.alert-icon {
+    flex: 0 0 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: #C0392B;
+    background: #FBEFED;
+}
+
+.alert-card h3 {
+    color: #10233F;
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+
+.alert-card p {
+    color: #718096;
+    font-size: 13px;
+}
+
+.alert-card > b {
+    margin-left: auto;
+    color: #B9C4D1;
+    font-size: 16px;
+}
+
+/* DASHBOARD CHARTS */
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+@media (max-width: 900px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.chart-card {
+    background: #FFFFFF;
+    border: 1px solid #E8EDF3;
+    border-radius: 13px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(16,35,63,0.035);
+}
+
+.chart-card h3 {
+    color: #10233F;
+    font-size: 15px;
+    margin-bottom: 18px;
+}
+
+.bar-chart.vertical {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    height: 190px;
+    padding: 0 4px;
+}
+
+.bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    height: 100%;
+    justify-content: flex-end;
+}
+
+.bar-col .bar-track {
+    flex: 1;
+    width: 100%;
+    max-width: 44px;
+    display: flex;
+    align-items: flex-end;
+    background: #F1F5F9;
+    border-radius: 6px 6px 0 0;
+    overflow: hidden;
+}
+
+.bar-col .bar-fill {
+    width: 100%;
+    border-radius: 6px 6px 0 0;
+    min-height: 2px;
+    transition: height 0.4s ease;
+}
+
+.grade-a { background: #2E7D32; }
+.grade-b { background: #18A6A0; }
+.grade-c { background: #C58B26; }
+.grade-d { background: #D97706; }
+.grade-e { background: #E67E22; }
+.grade-f { background: #D64545; }
+
+.bar-col .bar-count,
+.bar-col .bar-label {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.bar-col .bar-label {
+    font-weight: 700;
+    color: #10233F;
+}
+
+.bar-chart.horizontal {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.bar-row .bar-label {
+    flex: 0 0 120px;
+    font-size: 12px;
+    color: #33475B;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bar-row .bar-track {
+    flex: 1;
+    height: 20px;
+    background: #F1F5F9;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.bar-row .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    min-width: 2px;
+    transition: width 0.4s ease;
+}
+
+.bar-row .class-fill {
+    background: #18A6A0;
+}
+
+.bar-row .bar-count {
+    flex: 0 0 28px;
+    font-size: 12px;
+    color: #10233F;
+    font-weight: 700;
+    text-align: right;
 }
 
 /* ADMIN MANAGEMENT PAGES */

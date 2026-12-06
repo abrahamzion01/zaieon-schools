@@ -20,6 +20,65 @@
         </section>
 
 
+        {% if summary and (summary.pending_applications or summary.unread_feedback or summary.students_without_results) %}
+        <section class="dashboard-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Needs Attention</h2>
+                    <p>Items awaiting your action.</p>
+                </div>
+            </div>
+
+            <div class="action-alerts">
+                <a href="{{ url_for('manage_applications') }}" class="alert-card {{ '' if summary.pending_applications else 'alert-satisfied' }}">
+                    <span class="alert-icon">✎</span>
+                    <div>
+                        <h3>Pending Admissions</h3>
+                        <p>
+                            {% if summary.pending_applications %}
+                                {{ summary.pending_applications }} application{{ 's' if summary.pending_applications != 1 else '' }} waiting for review.
+                            {% else %}
+                                All applications reviewed.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+
+                <a href="{{ url_for('feedback_inbox') }}" class="alert-card {{ '' if summary.unread_feedback else 'alert-satisfied' }}">
+                    <span class="alert-icon">✉</span>
+                    <div>
+                        <h3>Unread Feedback</h3>
+                        <p>
+                            {% if summary.unread_feedback %}
+                                {{ summary.unread_feedback }} new message{{ 's' if summary.unread_feedback != 1 else '' }} from the community.
+                            {% else %}
+                                No new feedback.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+
+                <a href="{{ url_for('manage_results') }}" class="alert-card {{ '' if summary.students_without_results else 'alert-satisfied' }}">
+                    <span class="alert-icon">▤</span>
+                    <div>
+                        <h3>Missing Results</h3>
+                        <p>
+                            {% if summary.students_without_results %}
+                                {{ summary.students_without_results }} active student{{ 's' if summary.students_without_results != 1 else '' }} without results this year.
+                            {% else %}
+                                All students have results.
+                            {% endif %}
+                        </p>
+                    </div>
+                    <b>&#8594;</b>
+                </a>
+            </div>
+        </section>
+        {% endif %}
+
+
         <section class="dashboard-section">
 
             <div class="section-heading">
@@ -57,6 +116,45 @@
                     <p>Lowest Average</p>
                     <h3>{{ ('%.2f%%'|format(summary.lowest_average)) if summary and summary.lowest_average is not none else '—' }}</h3>
                     <span>Academic performance</span>
+                </article>
+
+            </div>
+
+            <div class="stats-grid auto">
+
+                <article class="stat-card">
+                    <div class="stat-icon teachers-icon">♧</div>
+                    <p>Teachers</p>
+                    <h3>{{ summary.total_teachers if summary else '—' }}</h3>
+                    <span>Teaching staff</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon classes-icon">▧</div>
+                    <p>Active Classes</p>
+                    <h3>{{ summary.total_classes if summary else '—' }}</h3>
+                    <span>Classes this year</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon attendance-icon">◷</div>
+                    <p>Attendance Marks</p>
+                    <h3>{{ summary.attendance_marked if summary else '—' }}</h3>
+                    <span>{{ (summary.attendance_present|string + ' present') if summary else '—' }}</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon fees-icon">₦</div>
+                    <p>Fees Collected</p>
+                    <h3>₦{{ '{:,.0f}'.format(summary.fees_paid) if summary else '—' }}</h3>
+                    <span>of ₦{{ '{:,.0f}'.format(summary.fees_billed) if summary else '—' }} billed</span>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon news-icon">◈</div>
+                    <p>Announcements</p>
+                    <h3>{{ summary.announcement_count if summary else '—' }}</h3>
+                    <span>Published notices</span>
                 </article>
 
             </div>
@@ -158,6 +256,181 @@
                     </tbody>
                 </table>
             </div>
+
+        </section>
+
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Class Performance</h2>
+                    <p>Average scores, attendance, and top student per class.</p>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Class</th>
+                            <th>Students</th>
+                            <th>Class Average</th>
+                            <th>Grade</th>
+                            <th>Attendance</th>
+                            <th>Top Student</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% if class_performance %}
+                            {% for row in class_performance %}
+                                <tr>
+                                    <td>{{ row.class_name }}</td>
+                                    <td>{{ row.student_count }}</td>
+                                    <td>{{ ('%.2f%%'|format(row.class_average)) if row.class_average is not none else '—' }}</td>
+                                    <td>{{ row.class_grade or '—' }}</td>
+                                    <td>{{ ('%.1f%%'|format(row.attendance_rate)) if row.attendance_rate is not none else '—' }}</td>
+                                    <td>
+                                        {% if row.best_student %}
+                                            {{ row.best_student }}
+                                            {% if row.best_average is not none %}({{ '%.2f%%'|format(row.best_average) }}){% endif %}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="empty-state">
+                                    Class performance will appear here.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Academic Overview</h2>
+                    <p>Grade distribution and class sizes at a glance.</p>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Grade Distribution</h3>
+                    {% if charts and charts.max_grade %}
+                        <div class="bar-chart vertical">
+                            {% for item in charts.grade_distribution %}
+                                <div class="bar-col" title="{{ item.grade }}: {{ item.count }} student{{ 's' if item.count != 1 else '' }}">
+                                    <div class="bar-track">
+                                        <div class="bar-fill grade-{{ item.grade|lower }}" style="height: {{ (item.count * 100 / charts.max_grade)|int if charts.max_grade else 0 }}%"></div>
+                                    </div>
+                                    <span class="bar-count">{{ item.count }}</span>
+                                    <span class="bar-label">{{ item.grade }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="management-empty">No results recorded yet.</p>
+                    {% endif %}
+                </div>
+
+                <div class="chart-card">
+                    <h3>Students per Class</h3>
+                    {% if charts and charts.students_by_class %}
+                        <div class="bar-chart horizontal">
+                            {% for item in charts.students_by_class %}
+                                <div class="bar-row" title="{{ item.class_name }}: {{ item.student_count }} student{{ 's' if item.student_count != 1 else '' }}">
+                                    <span class="bar-label">{{ item.class_name }}</span>
+                                    <div class="bar-track">
+                                        <div class="bar-fill class-fill" style="width: {{ (item.student_count * 100 / charts.max_class)|int if charts.max_class else 0 }}%"></div>
+                                    </div>
+                                    <span class="bar-count">{{ item.student_count }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="management-empty">No classes enrolled yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Fees &amp; Payments</h2>
+                    <p>Billed, collected, and recent payments for the year.</p>
+                </div>
+                <a class="inline-action" href="{{ url_for('manage_fees') }}">Manage Fees &rarr;</a>
+            </div>
+
+            {% if fee_dashboard %}
+                <div class="stats-grid auto">
+                    <article class="stat-card">
+                        <div class="stat-icon fees-icon">₦</div>
+                        <p>Total Billed</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.total_billed) }}</h3>
+                        <span>This year</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon fees-icon">✓</div>
+                        <p>Total Collected</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.total_paid) }}</h3>
+                        <span>{{ fee_dashboard.payment_count }} payment{{ 's' if fee_dashboard.payment_count != 1 else '' }}</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon {{ 'highest-icon' if fee_dashboard.balance <= 0 else 'lowest-icon' }}">₦</div>
+                        <p>Outstanding</p>
+                        <h3>₦{{ '{:,.0f}'.format(fee_dashboard.balance if fee_dashboard.balance > 0 else 0) }}</h3>
+                        <span>Balance remaining</span>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon attendance-icon">↗</div>
+                        <p>Collection Rate</p>
+                        <h3>{{ ('%.1f%%'|format(fee_dashboard.total_paid * 100 / fee_dashboard.total_billed)) if fee_dashboard.total_billed else '—' }}</h3>
+                        <span>of billed total</span>
+                    </article>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Student</th><th>Method</th><th>Reference</th><th>Date</th><th>Amount</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for payment in fee_dashboard.recent_payments %}
+                                <tr>
+                                    <td>{{ payment.student_name }}</td>
+                                    <td>{{ payment.method }}</td>
+                                    <td>{{ payment.reference or '—' }}</td>
+                                    <td>{{ payment.paid_on }}</td>
+                                    <td>₦{{ '{:,.2f}'.format(payment.amount) }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="empty-state">No payments recorded yet this year.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="management-empty">Fee data will appear here once fees are set.</p>
+            {% endif %}
 
         </section>
 
