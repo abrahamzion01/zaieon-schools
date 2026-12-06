@@ -2,6 +2,7 @@
 import sqlite3
 import math
 import os
+import calendar
 from contextlib import contextmanager
 from pathlib import Path
 from datetime import date
@@ -1520,6 +1521,100 @@ def get_attendance_report(school_id, academic_year_id, start_date, end_date,
         """, (start_date.isoformat(), end_date.isoformat(), school_id,
               academic_year_id, class_id, class_id,
               teacher_id, teacher_id)).fetchall()
+
+
+def get_student_attendance_calendar(school_id, enrollment_id, year, month):
+    """Build a monthly attendance calendar with streaks for one enrollment.
+
+    Returns overall stats for the whole enrollment history, the longest and
+    current present streaks, and a list of weeks where each day is either
+    ``None`` (outside the month) or a dict with ``day``, ``date``, and
+    ``status`` (only for days with a recorded mark).
+    """
+    year = int(year)
+    month = int(month)
+
+    with _connection_scope() as connection:
+        month_rows = connection.execute("""
+            SELECT attendance_date, status
+            FROM attendance_records
+            WHERE school_id = ? AND enrollment_id = ?
+              AND substr(attendance_date, 1, 7) = ?
+            ORDER BY attendance_date
+        """, (school_id, enrollment_id, f"{year:04d}-{month:02d}")).fetchall()
+
+        summary_row = connection.execute("""
+            SELECT COUNT(id) AS marked_days,
+                   COALESCE(SUM(status = 'Present'), 0) AS present,
+                   COALESCE(SUM(status = 'Absent'), 0) AS absent,
+                   COALESCE(SUM(status = 'Late'), 0) AS late
+            FROM attendance_records
+            WHERE school_id = ? AND enrollment_id = ?
+        """, (school_id, enrollment_id)).fetchone()
+
+        all_rows = connection.execute("""
+            SELECT status FROM attendance_records
+            WHERE school_id = ? AND enrollment_id = ?
+            ORDER BY attendance_date, id
+        """, (school_id, enrollment_id)).fetchall()
+
+    marked_days = summary_row["marked_days"]
+    present = summary_row["present"]
+    absent = summary_row["absent"]
+    late = summary_row["late"]
+
+    status_by_date = {
+        row["attendance_date"]: row["status"] for row in month_rows
+    }
+
+    statuses = [row["status"] for row in all_rows]
+    best_streak = 0
+    run = 0
+    for status in statuses:
+        if status == "Present":
+            run += 1
+            best_streak = max(best_streak, run)
+        else:
+            run = 0
+    current_streak = 0
+    for status in reversed(statuses):
+        if status == "Present":
+            current_streak += 1
+        else:
+            break
+
+    month_calendar = calendar.Calendar(firstweekday=0).monthdayscalendar(
+        year, month
+    )
+    weeks = []
+    for week in month_calendar:
+        cells = []
+        for day in week:
+            if day == 0:
+                cells.append(None)
+            else:
+                date_key = f"{year:04d}-{month:02d}-{day:02d}"
+                cells.append({
+                    "day": day,
+                    "date": date_key,
+                    "status": status_by_date.get(date_key),
+                })
+        weeks.append(cells)
+
+    return {
+        "marked_days": marked_days,
+        "present": present,
+        "absent": absent,
+        "late": late,
+        "attendance_rate": (
+            round(present * 100 / marked_days, 1) if marked_days else None
+        ),
+        "current_streak": current_streak,
+        "best_streak": best_streak,
+        "weeks": weeks,
+        "month": month,
+        "year": year,
+    }
 
 
 def get_results_for_term(school_id, academic_year_id, term_id,

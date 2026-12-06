@@ -197,10 +197,16 @@
         {% endif %}
 
         <section id="attendance" class="management-panel">
-            <h2>Attendance Record</h2>
+            <div class="section-heading">
+                <div>
+                    <h2>Attendance Record</h2>
+                    <p>Your monthly calendar shows present and absent days at a glance.</p>
+                </div>
+                <a class="inline-action" href="{{ url_for('my_attendance') }}">Open monthly calendar &rarr;</a>
+            </div>
             {% if attendance_summary and attendance_summary.marked_days %}
                 <div class="attendance-summary">
-                    <div class="attendance-summary-card"><strong>{{ attendance_summary.marked_days }}</strong><span>Marked days</span></div>
+                    <div class="attendance-summary-card"><strong>{{ attendance_summary.attendance_rate ~ '%' if attendance_summary.attendance_rate is not none else '—' }}</strong><span>Overall rate</span></div>
                     <div class="attendance-summary-card"><strong>{{ attendance_summary.present }}</strong><span>Present</span></div>
                     <div class="attendance-summary-card"><strong>{{ attendance_summary.absent }}</strong><span>Absent</span></div>
                     <div class="attendance-summary-card"><strong>{{ attendance_summary.late }}</strong><span>Late</span></div>
