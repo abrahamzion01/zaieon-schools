@@ -952,11 +952,24 @@ def dashboard():
                 )
                 recent_students.append(student)
 
+        class_performance = (
+            database.get_class_performance(
+                school_id, school["academic_year_id"]
+            )
+            if school else []
+        )
+        for row in class_performance:
+            row["class_grade"] = (
+                main.calculate_grade(row["class_average"])
+                if row["class_average"] is not None else None
+            )
+
         return render_template(
             "dashboard.html",
             school=school,
             summary=summary,
             recent_students=recent_students,
+            class_performance=class_performance,
         )
 
     if role == "parent":

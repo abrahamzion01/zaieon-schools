@@ -2023,6 +2023,144 @@ def get_school_dashboard_summary(school_id, academic_year_id):
     }
 
 
+def get_class_performance(school_id, academic_year_id):
+    """Return per-class averages, best student, and attendance for a year."""
+    with _connection_scope() as connection:
+        classes = connection.execute("""
+            SELECT school_classes.id AS class_id,
+                   school_classes.name AS class_name,
+                   COUNT(enrollments.id) AS student_count,
+                   AVG(class_averages.average) AS class_average
+            FROM school_classes
+            LEFT JOIN (
+                SELECT enrollments.class_id,
+                       AVG(student_results.score) AS average
+                FROM enrollments
+                JOIN student_results
+                  ON student_results.enrollment_id = enrollments.id
+                JOIN terms
+                  ON terms.id = student_results.term_id
+                 AND terms.academic_year_id = enrollments.academic_year_id
+                WHERE enrollments.school_id = ?
+                  AND enrollments.academic_year_id = ?
+                  AND enrollments.status = 'active'
+                GROUP BY enrollments.class_id, enrollments.id
+            ) AS class_averages ON class_averages.class_id = school_classes.id
+            LEFT JOIN enrollments
+              ON enrollments.class_id = school_classes.id
+             AND enrollments.school_id = school_classes.school_id
+             AND enrollments.academic_year_id = ?
+             AND enrollments.status = 'active'
+            LEFT JOIN students
+              ON students.id = enrollments.student_id
+             AND students.school_id = enrollments.school_id
+             AND students.is_active = 1
+            WHERE school_classes.school_id = ?
+              AND school_classes.is_active = 1
+            GROUP BY school_classes.id, school_classes.name
+            ORDER BY school_classes.sort_order, school_classes.name
+        """, (school_id, academic_year_id, academic_year_id, school_id)).fetchall()
+
+        best_students = connection.execute("""
+            SELECT performance.class_name,
+                   performance.name,
+                   performance.reg_no,
+                   performance.best_average
+            FROM (
+                SELECT school_classes.name AS class_name,
+                       students.full_name AS name,
+                       students.registration_number AS reg_no,
+                       AVG(student_results.score) AS best_average
+                FROM enrollments
+                JOIN students
+                  ON students.id = enrollments.student_id
+                 AND students.school_id = enrollments.school_id
+                 AND students.is_active = 1
+                JOIN school_classes
+                  ON school_classes.id = enrollments.class_id
+                 AND school_classes.school_id = enrollments.school_id
+                JOIN student_results
+                  ON student_results.enrollment_id = enrollments.id
+                JOIN terms
+                  ON terms.id = student_results.term_id
+                 AND terms.academic_year_id = enrollments.academic_year_id
+                WHERE enrollments.school_id = ?
+                  AND enrollments.academic_year_id = ?
+                  AND enrollments.status = 'active'
+                GROUP BY school_classes.name, students.full_name,
+                         students.id
+            ) AS performance
+            WHERE performance.best_average = (
+                SELECT MAX(inner_perf.best_average)
+                FROM (
+                    SELECT AVG(inner_results.score) AS best_average
+                    FROM enrollments AS inner_enroll
+                    JOIN students AS inner_students
+                      ON inner_students.id = inner_enroll.student_id
+                     AND inner_students.school_id = inner_enroll.school_id
+                    JOIN school_classes AS inner_classes
+                      ON inner_classes.id = inner_enroll.class_id
+                     AND inner_classes.school_id = inner_enroll.school_id
+                    JOIN student_results AS inner_results
+                      ON inner_results.enrollment_id = inner_enroll.id
+                    JOIN terms AS inner_terms
+                      ON inner_terms.id = inner_results.term_id
+                     AND inner_terms.academic_year_id = inner_enroll.academic_year_id
+                    WHERE inner_enroll.school_id = ?
+                      AND inner_enroll.academic_year_id = ?
+                      AND inner_enroll.status = 'active'
+                      AND inner_classes.name = performance.class_name
+                    GROUP BY inner_enroll.id
+                ) AS inner_perf
+            )
+        """, (school_id, academic_year_id, school_id, academic_year_id)).fetchall()
+
+        attendance = connection.execute("""
+            SELECT school_classes.name AS class_name,
+                   COUNT(attendance_records.id) AS marked,
+                   COALESCE(SUM(attendance_records.status = 'Present'), 0) AS present
+            FROM school_classes
+            LEFT JOIN enrollments
+              ON enrollments.class_id = school_classes.id
+             AND enrollments.school_id = school_classes.school_id
+             AND enrollments.academic_year_id = ?
+             AND enrollments.status = 'active'
+            LEFT JOIN attendance_records
+              ON attendance_records.enrollment_id = enrollments.id
+             AND attendance_records.school_id = enrollments.school_id
+            WHERE school_classes.school_id = ?
+              AND school_classes.is_active = 1
+            GROUP BY school_classes.id, school_classes.name
+        """, (academic_year_id, school_id)).fetchall()
+
+    best_by_class = {row["class_name"]: row for row in best_students}
+    attendance_by_class = {row["class_name"]: row for row in attendance}
+
+    summary = []
+    for row in classes:
+        class_name = row["class_name"]
+        best = best_by_class.get(class_name)
+        att = attendance_by_class.get(class_name)
+        attendance_rate = (
+            round(att["present"] * 100 / att["marked"], 1)
+            if att and att["marked"] else None
+        )
+        summary.append({
+            "class_name": class_name,
+            "class_average": (
+                round(row["class_average"], 2)
+                if row["class_average"] is not None else None
+            ),
+            "student_count": row["student_count"],
+            "best_student": best["name"] if best else None,
+            "best_average": (
+                round(best["best_average"], 2) if best else None
+            ),
+            "attendance_rate": attendance_rate,
+        })
+    return summary
+
+
 def get_student_portal_context(user_id):
     """Return a student's school profile, term results, and attendance summary."""
     with _connection_scope() as connection:

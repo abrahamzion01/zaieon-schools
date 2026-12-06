@@ -259,4 +259,59 @@
 
         </section>
 
+
+        <section class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Class Performance</h2>
+                    <p>Average scores, attendance, and top student per class.</p>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Class</th>
+                            <th>Students</th>
+                            <th>Class Average</th>
+                            <th>Grade</th>
+                            <th>Attendance</th>
+                            <th>Top Student</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% if class_performance %}
+                            {% for row in class_performance %}
+                                <tr>
+                                    <td>{{ row.class_name }}</td>
+                                    <td>{{ row.student_count }}</td>
+                                    <td>{{ ('%.2f%%'|format(row.class_average)) if row.class_average is not none else '—' }}</td>
+                                    <td>{{ row.class_grade or '—' }}</td>
+                                    <td>{{ ('%.1f%%'|format(row.attendance_rate)) if row.attendance_rate is not none else '—' }}</td>
+                                    <td>
+                                        {% if row.best_student %}
+                                            {{ row.best_student }}
+                                            {% if row.best_average is not none %}({{ '%.2f%%'|format(row.best_average) }}){% endif %}
+                                        {% else %}
+                                            —
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="empty-state">
+                                    Class performance will appear here.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
 {% endblock %}
