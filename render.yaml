@@ -7,6 +7,8 @@ services:
   - type: web
     name: zaieon-schools
     runtime: python
+    repo: https://github.com/abrahamzion01/zaieon-schools
+    branch: main
     plan: starter
     buildCommand: pip install -r student-result-system/requirements.txt
     startCommand: >-
